@@ -8,7 +8,7 @@ let
   };
 
   readOnlySharedStore = import ../shared/read-only-store.nix;
-  tailscalePreauthKey = import ../shared/tailscale-dns-preauth-key.nix;
+  tailscalePreauthKey = import ../shared/tailscale-preauth-key.nix;
   journaldShare =
     import ../common/journald.nix { hostName = config.networking.hostName; };
 in {
@@ -26,8 +26,8 @@ in {
     shares = [ readOnlySharedStore tailscalePreauthKey journaldShare ];
     interfaces = [{
       type = "tap";
-      id = "vm-dns-01";
-      mac = "02:42:c0:a8:06:08";
+      id = "vm-${config.networking.hostName}-01";
+      mac = "00:00:00:00:00:01";
     }];
     writableStoreOverlay = null;
   };
@@ -43,23 +43,7 @@ in {
   systemd.network.networks."00-wired" = {
     enable = true;
     matchConfig.Name = "enp*";
-    networkConfig = { Address = "10.0.0.2/24"; };
-    routes = [
-      {
-        routeConfig = {
-          Gateway = "10.0.0.1";
-          Destination = "0.0.0.0/0";
-          Metric = 1024;
-        };
-      }
-      {
-        routeConfig = {
-          Gateway = "10.0.0.1";
-          Destination = "10.0.0.0/24";
-          Metric = 1024;
-        };
-      }
-    ];
+    networkConfig.DHCP = "ipv4";
   };
 
   imports = [
