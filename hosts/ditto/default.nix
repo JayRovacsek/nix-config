@@ -1,13 +1,16 @@
 { config, pkgs, flake, provider, ... }:
 
 let
+  inherit (pkgs) system;
   inherit (flake) common;
-  inherit (flake.common.home-manager-module-sets) cli;
+  inherit (flake.common.home-manager-module-sets) minimal-cli;
   inherit (flake.lib) merge-user-config;
+
+  inherit (flake.packages.${system}) ditto-transform;
 
   jay = common.users.jay {
     inherit config pkgs;
-    modules = cli;
+    modules = minimal-cli;
   };
 
   merged = merge-user-config { users = [ jay ]; };
@@ -15,22 +18,7 @@ in {
   inherit flake;
   inherit (merged) users home-manager;
 
-  age = {
-    secrets = {
-      "git-signing-key" = rec {
-        file = ../../secrets/ssh/git-signing-key.age;
-        owner = builtins.head (builtins.attrNames jay.users.users);
-        path = "/home/${owner}/.ssh/git-signing-key";
-      };
-
-      "git-signing-key.pub" = rec {
-        file = ../../secrets/ssh/git-signing-key.pub.age;
-        owner = builtins.head (builtins.attrNames jay.users.users);
-        path = "/home/${owner}/.ssh/git-signing-key.pub";
-      };
-    };
-    identityPaths = [ "/agenix/id-ed25519-ssh-primary" ];
-  };
+  environment.systemPackages = [ ditto-transform ];
 
   imports = [ ./modules.nix ./system-packages.nix ];
 
