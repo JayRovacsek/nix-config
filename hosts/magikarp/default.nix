@@ -7,10 +7,7 @@
     timesyncd
   ];
 
-  networking = {
-    firewall.allowedTCPPorts = [ 22 ];
-    hostName = "magikarp";
-  };
+  networking.hostName = "magikarp";
 
   microvm = {
     interfaces = [{
