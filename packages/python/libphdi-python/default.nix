@@ -1,8 +1,8 @@
 { lib, fetchPypi, python3Packages, ... }:
 let
   pname = "libphdi-python";
-  name = pname;
-  version = "20231129";
+
+  version = "20240307";
 
   meta = with lib; {
     description = "Python bindings module for libphdi";
@@ -12,15 +12,16 @@ let
     license = licenses.lgpl3Plus;
   };
 
-  inherit (python3Packages) buildPythonPackage;
+  inherit (python3Packages) buildPythonPackage setuptools;
 
 in buildPythonPackage {
-  inherit pname name version meta;
+  inherit pname version meta;
+
+  nativeBuildInputs = [ setuptools ];
+  pyproject = true;
 
   src = fetchPypi {
     inherit pname version;
-    sha256 = "sha256-G06vL2FpeO5o3O+Qu1YWfrLJJ3+JICvF85Dsgu3RrJA=";
+    sha256 = "sha256-qn4iZkVpWcm2leVWpJx0l3BFYBY3U8nsR6EzgBz1Uak=";
   };
-
-  doCheck = false;
 }
