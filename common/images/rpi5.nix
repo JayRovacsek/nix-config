@@ -12,12 +12,18 @@ let
     {
       networking.hostName = "rpi5";
 
-      # As we are only ever building this via binfmt allocations
-      # disable compression as the performance of achieving compression is
-      # not worth the few GB of disk savings at best
-      sdImage.compressImage = false;
+      services.openssh = {
+        enable = true;
+        settings = {
+          PermitRootLogin = "yes";
+          PasswordAuthentication = false;
+        };
+      };
 
       system.stateVersion = "24.11";
+
+      users.users.root.openssh.authorizedKeys.keys =
+        self.common.config.services.openssh.public-keys;
     }
   ];
 
