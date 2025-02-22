@@ -2,14 +2,12 @@
 {
   imports = with self.nixosModules; [
     agenix
-    bedrock-connect
-    geyser-minecraft-server
     grafana-agent
     microvm-guest
     nix-topology
+    palworld
     time
     timesyncd
-    valheim
   ];
 
   microvm = {
@@ -42,12 +40,6 @@
 
   networking.hostName = "porygon";
 
-  services.minecraft-server.dataDir = "/srv/games/servers/minecraft/oct-2024";
-
   system.stateVersion = "24.05";
 
-  virtualisation.oci-containers.containers.valheim.volumes = [
-    "/srv/games/servers/valheim/2024-valheim-server/config:/config"
-    "/srv/games/servers/valheim/2024-valheim-server/data:/opt/valheim"
-  ];
 }
