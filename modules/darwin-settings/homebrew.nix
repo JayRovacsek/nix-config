@@ -1,11 +1,4 @@
-_:
-let
-  forceBrewInstall = name: {
-    inherit name;
-    args = [ "force" ];
-  };
-in
-{
+_: {
   # Required for homebrew on aarch64, TODO: add x86 locations
   environment.systemPath = [
     "/opt/homebrew/bin"
@@ -19,14 +12,12 @@ in
       cleanup = "zap";
       upgrade = true;
     };
-    brews = builtins.map forceBrewInstall [
-      "mingw-w64"
-    ];
 
     casks = [
       "keepingyouawake"
       "microsoft-teams"
       "nextcloud"
+      "okta-verify"
       "onedrive"
       "zoom"
     ];
