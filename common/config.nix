@@ -886,15 +886,6 @@ _: {
       protocol = "dns";
       subdomain = null;
     };
-    buildbot = {
-      authelia = false;
-      ipv4 = "192.168.5.5";
-      pbPort = 9989;
-      pbProtocol = "tcp";
-      port = 8010;
-      protocol = "http";
-      subdomain = "buildbot";
-    };
     cadvisor = {
       port = 8082;
     };
