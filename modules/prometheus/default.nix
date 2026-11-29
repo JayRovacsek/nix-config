@@ -24,6 +24,6 @@ in
 
     inherit (prometheus) port;
 
-    retentionTime = "30d";
+    retentionTime = "365d";
   };
 }
