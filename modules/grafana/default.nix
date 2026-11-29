@@ -45,6 +45,10 @@ in
           name = "Nextcloud (rev2)";
           options.path = ./dashboards/nextcloud-rev2.json;
         }
+        {
+          name = "Container Load";
+          options.path = ./dashboards/container-load.json;
+        }
       ];
 
       datasources.settings.datasources = [
