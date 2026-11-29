@@ -127,6 +127,7 @@ let
     "poliwag"
     "porygon"
     "slowpoke"
+    "staryu"
     "tentacruel"
   ];
 

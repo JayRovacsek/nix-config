@@ -48,7 +48,6 @@ in
     alloy
     blocky
     cadvisor
-    firefox-syncserver
     fonts
     generations
     gnupg

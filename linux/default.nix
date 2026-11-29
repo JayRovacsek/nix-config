@@ -81,6 +81,7 @@ in
   poliwag = extend-host-as-container unstable-x86-base "poliwag";
   porygon = extend-host-as-container unstable-x86-base "porygon";
   slowpoke = extend-host-as-container unstable-x86-base "slowpoke";
+  staryu = extend-host-as-container unstable-x86-base "staryu";
   tentacruel = extend-host-as-container unstable-x86-base "tentacruel";
 
   ## WSL Configuration
