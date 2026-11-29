@@ -661,6 +661,29 @@ _: {
       shares = [ ];
       vlan = "download";
     };
+    staryu = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
+      hostname = "staryu";
+      ips = [
+        {
+          address = "192.168.5.7";
+          fqdn = "staryu.local";
+        }
+      ];
+      macAddress = "02:42:c0:a8:05:07";
+      shares = [
+        {
+          hostPath = "/var/lib/staryu";
+          isReadOnly = false;
+          mountPoint = "/var/lib";
+          name = "staryu";
+        }
+      ];
+      vlan = "r-proxy";
+    };
     tentacruel = {
       container = {
         cpuQuota = "200%";
@@ -909,7 +932,7 @@ _: {
     };
     firefox-syncserver = {
       authelia = false;
-      ipv4 = "127.0.0.1";
+      ipv4 = "192.168.5.7";
       port = 5002;
       protocol = "http";
       subdomain = "firefox-syncserver";
