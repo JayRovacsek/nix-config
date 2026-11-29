@@ -15,4 +15,8 @@
   networking.hostName = "clefairy";
 
   system.stateVersion = "26.05";
+
+  users = {
+    inherit (self.common.config.services.unifi.users) groups users;
+  };
 }

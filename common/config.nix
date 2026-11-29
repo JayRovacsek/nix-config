@@ -1168,6 +1168,18 @@ _: {
       port = 8443;
       protocol = "https";
       subdomain = "unifi";
+      users = {
+        groups = {
+          unifi = {
+            gid = 976;
+          };
+        };
+        users = {
+          unifi = {
+            uid = 977;
+          };
+        };
+      };
     };
     valheim = {
       authelia = false;
