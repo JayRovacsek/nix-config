@@ -22,6 +22,7 @@ let
     radarr
     seerr
     sonarr
+    unifi
     ;
 
   authelia-vhost = generate-vhosts {
@@ -287,6 +288,13 @@ let
         };
       };
   };
+
+  unifi-vhost = generate-vhosts {
+    inherit config;
+    inherit (unifi) subdomain;
+    overrides.locations."/".proxyPass =
+      "${unifi.protocol}://${unifi.ipv4}:${builtins.toString unifi.port}";
+  };
 in
 {
   services.nginx = {
@@ -328,6 +336,7 @@ in
       prowlarr-vhost
       radarr-vhost
       sonarr-vhost
+      unifi-vhost
     ];
   };
 }
