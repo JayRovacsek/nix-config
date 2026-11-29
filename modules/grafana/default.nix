@@ -30,6 +30,10 @@ in
           options.path = ./dashboards/blocky.json;
         }
         {
+          name = "Blocky (v2)";
+          options.path = ./dashboards/blocky-v2.json;
+        }
+        {
           name = "Node Exporter";
           options.path = ./dashboards/node-exporter.json;
         }
