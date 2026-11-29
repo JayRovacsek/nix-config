@@ -41,6 +41,10 @@ in
           name = "ZFS";
           options.path = ./dashboards/zfs.json;
         }
+        {
+          name = "Nextcloud (rev2)";
+          options.path = ./dashboards/nextcloud-rev2.json;
+        }
       ];
 
       datasources.settings.datasources = [
