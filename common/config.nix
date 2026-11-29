@@ -56,12 +56,12 @@ _: {
       ];
       vlan = "download";
     };
-    car_bed = {
-      hostname = "car_bed";
+    blinky-bed = {
+      hostname = "blinky-bed";
       ips = [
         {
           address = "192.168.3.10";
-          fqdn = "car_bed.local";
+          fqdn = "blinky-bed.local";
         }
       ];
       shares = [ ];
