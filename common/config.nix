@@ -248,7 +248,7 @@ _: {
     mankey = {
       container = {
         cpuQuota = "200%";
-        memoryMax = "4G";
+        memoryMax = "6G";
       };
       hostname = "mankey";
       ips = [
