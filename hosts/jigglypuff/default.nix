@@ -66,9 +66,9 @@ in
       zramSwap
       zsh
     ])
-    ++ ([
+    ++ [
       self.inputs.nixos-hardware.nixosModules.raspberry-pi-3
-    ]);
+    ];
 
   networking = {
     hostName = "jigglypuff";

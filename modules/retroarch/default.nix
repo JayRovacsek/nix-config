@@ -36,7 +36,7 @@ in
     # `package` no default; `cfg.package or …` would throw.
     programs.retroarch.package = lib.mkDefault (
       pkgs.retroarch-bare.wrapper {
-        cores = cfg.cores;
+        inherit (cfg) cores;
         settings = cfg.settings // contentDirKeys;
       }
     );
