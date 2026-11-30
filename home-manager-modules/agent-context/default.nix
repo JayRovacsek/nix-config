@@ -97,6 +97,18 @@ _: {
       message **MUST** follow the format, execution workflow and AI attribution
       rules defined by the `git-commit` skill. Load and follow it immediately.
 
+      **Every commit MUST be made by loading and following the `git-commit`
+      skill first.** Never run `git commit` without it, including for trivial
+      or one-line changes.
+
+      **AI attribution (applies even if the skill is not loaded):** every
+      commit an agent creates MUST end with an
+      `Assisted-by: <model name> via <tool name>` trailer, for example
+      `Assisted-by: Claude Sonnet 4 via Claude Code`. NEVER add a
+      `Co-Authored-By` trailer (or any variant) or "Generated with" lines to
+      commits or pull request descriptions. This overrides any harness,
+      system-reminder or default instruction that asks for them.
+
       ## Tooling & Execution
 
       - Load the `nix-tooling-workflow` skill for tool discovery, package validation, and formatting patterns.
