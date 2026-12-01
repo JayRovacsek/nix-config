@@ -96,17 +96,25 @@ let
   # below since they are files, not directories.
   stateHostPaths = name: mapAttrsToList (_n: f: "/var/lib/${name}/${f.path}") (stateFilesFor name);
 
-  # Extract all bind mount host paths from all containers
-  bindMountHostPaths = unique (
-    concatLists (
-      mapAttrsToList (
-        containerName: containerCfg:
-        builtins.filter (path: !(builtins.elem path (stateHostPaths containerName))) (
-          mapAttrsToList (_mountName: mountCfg: mountCfg.hostPath) (containerCfg.bindMounts or { })
+  # Extract all bind mount host paths from all containers. Device nodes and
+  # runtime paths (/dev/*, /run/*) are excluded: they already exist on the
+  # host, and a tmpfiles `d` rule would chmod live device nodes (breaking
+  # access for service users), so only data directories are seeded.
+  bindMountHostPaths =
+    builtins.filter
+      (path: builtins.isString path && !(lib.hasPrefix "/dev/" path || lib.hasPrefix "/run/" path))
+      (
+        unique (
+          concatLists (
+            mapAttrsToList (
+              containerName: containerCfg:
+              builtins.filter (path: !(builtins.elem path (stateHostPaths containerName))) (
+                mapAttrsToList (_mountName: mountCfg: mountCfg.hostPath) (containerCfg.bindMounts or { })
+              )
+            ) (config.containers or { })
+          )
         )
-      ) (config.containers or { })
-    )
-  );
+      );
 
   varLibRules = builtins.map (path: "d ${path} 0755 root root - -") bindMountHostPaths;
 
@@ -217,36 +225,38 @@ in
           localMacAddress = pokemon.macAddress;
           hostBridge = "br-${pokemon.vlan}";
 
-          bindMounts = {
-            agenix = {
-              hostPath = "/agenix/${builtins.hashString "md5" pokemon.name}";
-              mountPoint = "/agenix";
-              isReadOnly = false;
-            };
-          }
-          // lib.mapAttrs' (
-            _name: f:
-            lib.nameValuePair _name {
-              hostPath = "/var/lib/${pokemon.name}/${f.path}";
-              mountPoint = "/${f.path}";
-              isReadOnly = true;
+          bindMounts =
+            (pokemon.container.bindMounts or { })
+            // {
+              agenix = {
+                hostPath = "/agenix/${builtins.hashString "md5" pokemon.name}";
+                mountPoint = "/agenix";
+                isReadOnly = false;
+              };
             }
-          ) (stateFilesFor pokemon.name)
-          //
-            (builtins.foldl' (
-              acc: share:
-              acc
-              // {
-                "${share.name}" = {
-                  inherit (share)
-                    hostPath
-                    mountPoint
-                    isReadOnly
-                    ;
-                };
+            // lib.mapAttrs' (
+              _name: f:
+              lib.nameValuePair _name {
+                hostPath = "/var/lib/${pokemon.name}/${f.path}";
+                mountPoint = "/${f.path}";
+                isReadOnly = true;
               }
-            ) { })
-              pokemon.shares;
+            ) (stateFilesFor pokemon.name)
+            //
+              (builtins.foldl' (
+                acc: share:
+                acc
+                // {
+                  "${share.name}" = {
+                    inherit (share)
+                      hostPath
+                      mountPoint
+                      isReadOnly
+                      ;
+                  };
+                }
+              ) { })
+                pokemon.shares;
 
           specialArgs = { inherit self; };
 

@@ -366,6 +366,11 @@ _: {
     };
     nidoking = {
       container = {
+        # NVENC/CUDA needs the full driver device set, not just nvidia0:
+        # libcuda opens nvidiactl and nvidia-uvm before touching the GPU
+        # itself (same set as modules/jellyfin). DeviceAllow only opens the
+        # container's cgroup gate; nspawn's private /dev exposes just API
+        # nodes, so each device is also bind-mounted via bindMounts below.
         allowedDevices = [
           {
             modifier = "rwm";
@@ -379,7 +384,58 @@ _: {
             modifier = "rwm";
             node = "/dev/nvidia0";
           }
+          {
+            modifier = "rw";
+            node = "/dev/nvidiactl";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm-tools";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-modeset";
+          }
         ];
+        # Driver userspace (libcuda.so.1, libnvidia-encode.so.1) for the
+        # cudaSupport ffmpeg build; dragonite's hardware.graphics provides
+        # /run/opengl-driver on the host.
+        bindMounts = {
+          dri = {
+            hostPath = "/dev/dri";
+            isReadOnly = false;
+            mountPoint = "/dev/dri";
+          };
+          "nvidia-uvm" = {
+            hostPath = "/dev/nvidia-uvm";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm";
+          };
+          "nvidia-uvm-tools" = {
+            hostPath = "/dev/nvidia-uvm-tools";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm-tools";
+          };
+          nvidiactl = {
+            hostPath = "/dev/nvidiactl";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidiactl";
+          };
+          "nvidia-modeset" = {
+            hostPath = "/dev/nvidia-modeset";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-modeset";
+          };
+          "opengl-driver" = {
+            hostPath = "/run/opengl-driver";
+            isReadOnly = true;
+            mountPoint = "/run/opengl-driver";
+          };
+        };
         cpuQuota = "300%";
         memoryMax = "8G";
       };
