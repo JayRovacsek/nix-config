@@ -50,6 +50,10 @@ in
     443
   ];
 
+  # Trust the self-signed certificate so go-vod's health check (nc_url in
+  # settings below) verifies when connecting back over HTTPS.
+  security.pki.certificates = [ (builtins.readFile "${cert}/share/self-signed.crt") ];
+
   services = {
     # Tunings addressing the Nextcloud admin "Database checks" findings:
     # enable the slow query log, lower the threshold so problematic queries
@@ -165,11 +169,18 @@ in
 
         "memories.exiftool" = "${pkgs.exiftool}/bin/exiftool";
 
-        "memories.vod.disable" = true;
+        # jellyfin-ffmpeg carries the tonemap_cuda filter memories uses for
+        # HDR tone-mapping (the admin panel toggle); nvenc support comes from
+        # the cudaSupport build plus the /run/opengl-driver bind mount.
+        "memories.vod.ffmpeg" = "${pkgs.jellyfin-ffmpeg}/bin/ffmpeg";
 
-        "memories.vod.ffmpeg" = "${pkgs.ffmpeg-full}/bin/ffmpeg";
+        "memories.vod.ffprobe" = "${pkgs.jellyfin-ffmpeg}/bin/ffprobe";
 
-        "memories.vod.ffprobe" = "${pkgs.ffmpeg-full}/bin/ffprobe";
+        # Use the real hostname over HTTPS: the vhost's forceSSL redirect
+        # turns http://localhost:80 into https://localhost, which go-vod's
+        # health check cannot verify. The cert is trusted via security.pki
+        # above.
+        "memories.vod.nc_url" = "https://${config.services.nextcloud.hostName}";
 
         "memories.vod.nvenc" = true;
 
@@ -379,6 +390,16 @@ in
       phpfpm-nextcloud = {
         after = zfsAfter ++ [ tcLogCleanup ];
         wants = [ tcLogCleanup ];
+
+        # go-vod is spawned by memories from a php-fpm worker, so it runs
+        # inside this unit's sandbox. The phpfpm module sets PrivateDevices,
+        # which hides the container's bind-mounted NVIDIA devices, so
+        # ffmpeg's NVENC init fails (500 on init.m4s, no GPU activity).
+        # Open the device gate for this unit; the container's DeviceAllow
+        # already permits the devices. LD_LIBRARY_PATH exposes the driver
+        # userspace ffmpeg dlopens (same as modules/jellyfin).
+        environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+        serviceConfig.PrivateDevices = lib.mkForce false;
       };
     };
 
