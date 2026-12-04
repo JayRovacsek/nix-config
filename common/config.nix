@@ -216,6 +216,12 @@ _: {
           name = "music";
         }
         {
+          hostPath = "/srv/osts";
+          isReadOnly = true;
+          mountPoint = "/srv/osts";
+          name = "osts";
+        }
+        {
           hostPath = "/var/cache/jellyfin";
           isReadOnly = false;
           mountPoint = "/var/cache/jellyfin";
