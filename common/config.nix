@@ -107,16 +107,128 @@ _: {
         }
         {
           address = "192.168.5.4";
-          fqdn = "jellyfin.local";
-        }
-        {
-          address = "192.168.5.4";
           fqdn = "jellyseerr.local";
         }
       ];
       isDnsServer = true;
       publicHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPVkYRAVcY5MsTstiLOlGh8fNSuMoTS2XDwpCXxBE2v1 root@dragonite";
       shares = [ ];
+    };
+    goldeen = {
+      container = {
+        # NVENC/CUDA passthrough mirrors nidoking: DeviceAllow opens the
+        # container's cgroup gate; nspawn's private /dev exposes just API
+        # nodes, so each device is also bind-mounted via bindMounts below.
+        allowedDevices = [
+          {
+            modifier = "rwm";
+            node = "/dev/dri/card0";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/dri/renderD128";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/nvidia0";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidiactl";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm-tools";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-modeset";
+          }
+        ];
+        bindMounts = {
+          dri = {
+            hostPath = "/dev/dri";
+            isReadOnly = false;
+            mountPoint = "/dev/dri";
+          };
+          "nvidia-uvm" = {
+            hostPath = "/dev/nvidia-uvm";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm";
+          };
+          "nvidia-uvm-tools" = {
+            hostPath = "/dev/nvidia-uvm-tools";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm-tools";
+          };
+          nvidiactl = {
+            hostPath = "/dev/nvidiactl";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidiactl";
+          };
+          "nvidia-modeset" = {
+            hostPath = "/dev/nvidia-modeset";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-modeset";
+          };
+          "opengl-driver" = {
+            hostPath = "/run/opengl-driver";
+            isReadOnly = true;
+            mountPoint = "/run/opengl-driver";
+          };
+        };
+        cpuQuota = "300%";
+        memoryMax = "6G";
+      };
+      hostname = "goldeen";
+      ips = [
+        {
+          address = "192.168.50.2";
+          fqdn = "goldeen.local";
+        }
+        {
+          address = "192.168.50.2";
+          fqdn = "jellyfin.local";
+        }
+      ];
+      macAddress = "02:42:c0:a8:32:02";
+      shares = [
+        {
+          hostPath = "/srv/movies";
+          isReadOnly = true;
+          mountPoint = "/srv/movies";
+          name = "movies";
+        }
+        {
+          hostPath = "/srv/tv";
+          isReadOnly = true;
+          mountPoint = "/srv/tv";
+          name = "tv";
+        }
+        {
+          hostPath = "/srv/music";
+          isReadOnly = true;
+          mountPoint = "/srv/music";
+          name = "music";
+        }
+        {
+          hostPath = "/var/cache/jellyfin";
+          isReadOnly = false;
+          mountPoint = "/var/cache/jellyfin";
+          name = "cache";
+        }
+        {
+          hostPath = "/var/lib/jellyfin";
+          isReadOnly = false;
+          mountPoint = "/var/lib/jellyfin";
+          name = "jellyfin";
+        }
+      ];
+      vlan = "media";
     };
     hoothoot = {
       container = {
@@ -869,6 +981,10 @@ _: {
       vlan-tag = 6;
     }
     {
+      name = "media";
+      vlan-tag = 50;
+    }
+    {
       name = "wlan";
       vlan-tag = 8;
     }
@@ -1053,7 +1169,7 @@ _: {
     jellyfin = {
       authelia = false;
       https-port = 8920;
-      ipv4 = "192.168.1.220";
+      ipv4 = "192.168.50.2";
       port = 8096;
       protocol = "http";
       subdomain = "jellyfin";

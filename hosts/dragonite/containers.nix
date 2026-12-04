@@ -121,6 +121,7 @@ let
   partyMembers = [
     "bellsprout"
     "clefairy"
+    "goldeen"
     "hoothoot"
     "igglybuff"
     "machop"

@@ -19,21 +19,9 @@ let
     modules = with self.common.home-manager-module-sets; cli ++ ssh;
   };
 
-  jellyfin-user = {
-    users = {
-      users = {
-        inherit (self.common.config.services.jellyfin.users) jellyfin;
-        inherit (self.common.config.services.media.users) media;
-      };
-
-      inherit (self.common.config.services.media) groups;
-    };
-  };
-
   user-configs = merge [
     builder
     jay
-    jellyfin-user
   ];
 
 in
@@ -53,7 +41,6 @@ in
     gnupg
     harmonia
     i18n
-    jellyfin
     jellyseerr
     lorri
     nix
