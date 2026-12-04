@@ -15,6 +15,31 @@ let
   inherit (pkgs.stdenv.hostPlatform) system;
   inherit (lib) recursiveUpdate;
 
+  # Hosts rendered as full nixos nodes. A handful are excluded below; those
+  # must also be dropped from the dragonite container nodes, otherwise a
+  # container node is created (via dragonite's container list) without a
+  # deviceType, since the nixos extractor only supplies one for hosts that
+  # remain in this set.
+  topologyHosts = builtins.removeAttrs self.nixosConfigurations [
+    "amazon"
+    "butterfree"
+    "ditto"
+    "grimer"
+    "jynx"
+    "linode"
+    "mew"
+    "oracle"
+    "oddish"
+    "rpi4"
+    "rpi5"
+    # Temporarily removed until I can better represent the hosts
+    "magikarp"
+    "magnemite"
+    "magneton"
+    "onix"
+    "tentacruel"
+  ];
+
   # The nixos-container extractor only sees guests attached via `interfaces`
   # or `macvlans`, but dragonite attaches its containers via `hostBridge`.
   # Connect each guest's eth0 directly to the vlan interface it is bridged
@@ -25,31 +50,17 @@ let
     lib.mapAttrsToList (_: c: lib.removePrefix "br-" c.hostBridge) dragoniteContainers
   );
 
-  dragoniteContainerNodes = lib.mapAttrs (_: c: {
-    interfaces.eth0.physicalConnections = [
-      (mkConnection "dragonite" (lib.removePrefix "br-" c.hostBridge))
-    ];
-  }) dragoniteContainers;
+  dragoniteContainerNodes = lib.filterAttrs (name: _: lib.hasAttr name topologyHosts) (
+    lib.mapAttrs (_: c: {
+      deviceType = "nixos";
+      interfaces.eth0.physicalConnections = [
+        (mkConnection "dragonite" (lib.removePrefix "br-" c.hostBridge))
+      ];
+    }) dragoniteContainers
+  );
 in
 {
-  nixosConfigurations = builtins.removeAttrs self.nixosConfigurations [
-    "amazon"
-    "butterfree"
-    "ditto"
-    "linode"
-    "mew"
-    "oracle"
-    "oddish"
-    "grimer"
-    "rpi4"
-    "rpi5"
-    # Temporarily removed until I can better represent the hosts
-    "magikarp"
-    "magnemite"
-    "magneton"
-    "onix"
-    "tentacruel"
-  ];
+  nixosConfigurations = topologyHosts;
 
   nodes = {
     # WAN interfaces
@@ -91,7 +102,10 @@ in
     gastly.interfaces.wlan0.network = "wlan";
     ivysaur.interfaces.eth0.network = "lan";
     jigglypuff.interfaces.vlan-dns.network = "dns";
-    jynx.interfaces.wlan0.network = "wlan";
+    jynx = {
+      deviceType = "nixos";
+      interfaces.wlan0.network = "wlan";
+    };
     wartortle.interfaces.eth0.network = "lan";
     wigglytuff.interfaces.wlan0.network = "iot";
     zubat.interfaces.eth0.network = "lan";
