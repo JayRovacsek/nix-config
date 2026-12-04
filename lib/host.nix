@@ -96,8 +96,7 @@ let
     in
     extend-microvm base name;
 
-  extend-microvm =
-    base: name: base.extendModules { modules = [ ../hosts/${name} ]; };
+  extend-microvm = base: name: base.extendModules { modules = [ ../hosts/${name} ]; };
 
 in
 {
