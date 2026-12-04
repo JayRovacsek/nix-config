@@ -64,9 +64,7 @@ in
         BC_BINDIP = "0.0.0.0";
         BC_NODB = "true";
         BC_KICK_INACTIVE = "true";
-        BC_CUSTOM_SERVERS = builtins.toFile "servers.json" (
-          builtins.toJSON cfg.servers
-        );
+        BC_CUSTOM_SERVERS = builtins.toFile "servers.json" (builtins.toJSON cfg.servers);
         BC_USER_SERVERS = "false";
         BC_FEATURED_SERVERS = "false";
         BC_FETCH_IPS = "true";

@@ -16,7 +16,7 @@
     npu = {
       enable = true;
       models = [ "d3-nano" ];
-      xrtPackage = self.packages.${pkgs.system}.xrt-amdxdna;
+      xrtPackage = self.packages.${pkgs.stdenv.hostPlatform.system}.xrt-amdxdna;
     };
   };
 }

@@ -31,16 +31,12 @@ let
       # Config changes to apply authelia if required for the vhost
       config = lib.mkIf config.enableAuthelia {
         extraConfig = lib.optionalString (
-          !(lib.hasPrefix "authelia" (
-            if config.serverName != null then config.serverName else ""
-          ))
+          !(lib.hasPrefix "authelia" (if config.serverName != null then config.serverName else ""))
         ) "include ${authelia-location-conf};";
         locations."/".extraConfig = ''
           include ${authelia-proxy-conf};
           ${lib.optionalString (
-            !(lib.hasPrefix "authelia" (
-              if config.serverName != null then config.serverName else ""
-            ))
+            !(lib.hasPrefix "authelia" (if config.serverName != null then config.serverName else ""))
           ) "include ${authelia-authrequest-conf};"}
         '';
       };
