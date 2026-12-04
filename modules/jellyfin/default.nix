@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   self,
   ...
 }:
@@ -8,18 +9,26 @@
   # Extended options for jellyfin
   imports = [ ../../options/modules/jellyfin ];
 
-  # Required to enable nvidia capabilities to jellyfin. Otherwise
-  # configuration may seem fine, but never can invoke cuda backed capabilities
-  systemd.services.jellyfin = {
-    environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
-    serviceConfig.DeviceAllow = lib.mkForce [
-      "/dev/nvidia0 rw"
-      "/dev/nvidiactl rw"
-      "/dev/nvidia-uvm rw"
-      "/dev/nvidia-uvm-tools rw"
-      "/dev/nvidia-modeset rw"
-    ];
-  };
+  # NVENC/CUDA transcoding needs the GPU to be reachable, which only holds for
+  # a CUDA-enabled nixpkgs running inside a container (goldeen). The upstream
+  # jellyfin unit sets PrivateDevices=true, mounting a private /dev that hides
+  # the container's bind-mounted NVIDIA devices, so ffmpeg's NVENC init fails
+  # with exit 187. DeviceAllow opens the cgroup gate and LD_LIBRARY_PATH
+  # exposes the driver userspace ffmpeg dlopens. Gated so a native or CPU-only
+  # host keeps the upstream defaults. Same fix as modules/nextcloud.
+  systemd.services.jellyfin =
+    lib.mkIf ((pkgs.config.cudaSupport or false) && config.boot.isContainer)
+      {
+        environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+        serviceConfig.DeviceAllow = lib.mkForce [
+          "/dev/nvidia0 rw"
+          "/dev/nvidiactl rw"
+          "/dev/nvidia-uvm rw"
+          "/dev/nvidia-uvm-tools rw"
+          "/dev/nvidia-modeset rw"
+        ];
+        serviceConfig.PrivateDevices = lib.mkForce false;
+      };
 
   services.jellyfin = {
     enable = true;
