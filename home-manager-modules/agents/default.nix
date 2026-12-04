@@ -4,7 +4,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
 
   inherit (self.packages.${system}) superpowers wshobson-agents;
 

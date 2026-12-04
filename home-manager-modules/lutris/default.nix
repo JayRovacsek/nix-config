@@ -1,6 +1,6 @@
 { osConfig, pkgs, ... }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
 
   wayland-present = builtins.any (x: x) [
     osConfig.services.displayManager.gdm.wayland
