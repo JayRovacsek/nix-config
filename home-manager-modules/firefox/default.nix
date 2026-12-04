@@ -22,7 +22,7 @@ let
       with pkgs.nur.repos.sigprof; [ firefox-langpack-en-GB ]
     else
       [ ];
-  dictionaries = with self.packages.${pkgs.system}; [ better-english ];
+  dictionaries = with self.packages.${pkgs.stdenv.hostPlatform.system}; [ better-english ];
   extensions.packages = addons ++ languagePacks ++ dictionaries;
 
   loopback = "127.0.0.1";

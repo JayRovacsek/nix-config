@@ -13,13 +13,11 @@ pkgs.testers.runNixOSTest {
         autheliaUrl = "http://127.0.0.1:9091/api/verify";
       };
 
-      autheliaAuthRequest =
-        pkgs.callPackage ../packages/text/authelia-authrequest-conf
-          {
-            domain = "authelia.test.rovacsek.com";
-          };
+      autheliaAuthRequest = pkgs.callPackage ../packages/text/authelia-authrequest-conf {
+        domain = "authelia.test.rovacsek.com";
+      };
 
-      autheliaProxy = self.packages.${pkgs.system}.authelia-proxy-conf;
+      autheliaProxy = self.packages.${pkgs.stdenv.hostPlatform.system}.authelia-proxy-conf;
     in
     {
       imports = [
@@ -91,8 +89,7 @@ pkgs.testers.runNixOSTest {
                   locations."/".proxyPass = "http://127.0.0.1:9092";
                   enableAuthelia = false;
                   extraConfig = "include ${autheliaLocation};";
-                  locations."/".extraConfig =
-                    "include ${autheliaProxy}; include ${autheliaAuthRequest};";
+                  locations."/".extraConfig = "include ${autheliaProxy}; include ${autheliaAuthRequest};";
                 };
               })
               // (self.lib.nginx.generate-vhosts {
@@ -102,8 +99,7 @@ pkgs.testers.runNixOSTest {
                   locations."/".proxyPass = "http://127.0.0.1:9092";
                   enableAuthelia = false;
                   extraConfig = "include ${autheliaLocation};";
-                  locations."/".extraConfig =
-                    "include ${autheliaProxy}; include ${autheliaAuthRequest};";
+                  locations."/".extraConfig = "include ${autheliaProxy}; include ${autheliaAuthRequest};";
                 };
               });
           };

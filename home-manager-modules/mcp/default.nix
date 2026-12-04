@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (self.packages.${pkgs.system}) rea;
+  inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) rea;
 in
 {
   programs.mcp = {

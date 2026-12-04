@@ -6,7 +6,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
 in
 {
   programs.vscode = lib.mkIf config.programs.vscode.enable {

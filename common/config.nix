@@ -18,6 +18,10 @@ _: {
       shares = [ ];
     };
     bellsprout = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
       hostname = "bellsprout";
       ips = [
         {
@@ -52,28 +56,47 @@ _: {
       ];
       vlan = "download";
     };
-    car_bed = {
-      hostname = "car_bed";
+    blinky-bed = {
+      hostname = "blinky-bed";
       ips = [
         {
           address = "192.168.3.10";
-          fqdn = "car_bed.local";
+          fqdn = "blinky-bed.local";
         }
       ];
       shares = [ ];
     };
     clefairy = {
+      container = {
+        cpuQuota = "300%";
+        memoryMax = "3G";
+      };
       hostname = "clefairy";
       ips = [
         {
-          address = "192.168.1.225";
+          address = "192.168.40.2";
           fqdn = "clefairy.local";
+        }
+        {
+          address = "192.168.40.2";
+          fqdn = "unifi.local";
+        }
+        {
+          address = "192.168.40.2";
+          fqdn = "unifi";
         }
       ];
       isDnsServer = false;
-      macAddress = "02:42:c0:a8:01:e1";
-      shares = [ ];
-      vlan = null;
+      macAddress = "02:42:c0:a8:28:02";
+      shares = [
+        {
+          hostPath = "/var/lib/unifi";
+          isReadOnly = false;
+          mountPoint = "/var/lib/unifi";
+          name = "unifi";
+        }
+      ];
+      vlan = "unifi";
     };
     dragonite = {
       hostname = "dragonite";
@@ -84,10 +107,6 @@ _: {
         }
         {
           address = "192.168.5.4";
-          fqdn = "jellyfin.local";
-        }
-        {
-          address = "192.168.5.4";
           fqdn = "jellyseerr.local";
         }
       ];
@@ -95,7 +114,133 @@ _: {
       publicHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPVkYRAVcY5MsTstiLOlGh8fNSuMoTS2XDwpCXxBE2v1 root@dragonite";
       shares = [ ];
     };
+    goldeen = {
+      container = {
+        # NVENC/CUDA passthrough mirrors nidoking: DeviceAllow opens the
+        # container's cgroup gate; nspawn's private /dev exposes just API
+        # nodes, so each device is also bind-mounted via bindMounts below.
+        allowedDevices = [
+          {
+            modifier = "rwm";
+            node = "/dev/dri/card0";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/dri/renderD128";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/nvidia0";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidiactl";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm-tools";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-modeset";
+          }
+        ];
+        bindMounts = {
+          dri = {
+            hostPath = "/dev/dri";
+            isReadOnly = false;
+            mountPoint = "/dev/dri";
+          };
+          "nvidia-uvm" = {
+            hostPath = "/dev/nvidia-uvm";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm";
+          };
+          "nvidia-uvm-tools" = {
+            hostPath = "/dev/nvidia-uvm-tools";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm-tools";
+          };
+          nvidiactl = {
+            hostPath = "/dev/nvidiactl";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidiactl";
+          };
+          "nvidia-modeset" = {
+            hostPath = "/dev/nvidia-modeset";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-modeset";
+          };
+          "opengl-driver" = {
+            hostPath = "/run/opengl-driver";
+            isReadOnly = true;
+            mountPoint = "/run/opengl-driver";
+          };
+        };
+        cpuQuota = "300%";
+        memoryMax = "6G";
+      };
+      hostname = "goldeen";
+      ips = [
+        {
+          address = "192.168.50.2";
+          fqdn = "goldeen.local";
+        }
+        {
+          address = "192.168.50.2";
+          fqdn = "jellyfin.local";
+        }
+      ];
+      macAddress = "02:42:c0:a8:32:02";
+      shares = [
+        {
+          hostPath = "/srv/movies";
+          isReadOnly = true;
+          mountPoint = "/srv/movies";
+          name = "movies";
+        }
+        {
+          hostPath = "/srv/tv";
+          isReadOnly = true;
+          mountPoint = "/srv/tv";
+          name = "tv";
+        }
+        {
+          hostPath = "/srv/music";
+          isReadOnly = true;
+          mountPoint = "/srv/music";
+          name = "music";
+        }
+        {
+          hostPath = "/srv/osts";
+          isReadOnly = true;
+          mountPoint = "/srv/osts";
+          name = "osts";
+        }
+        {
+          hostPath = "/var/cache/jellyfin";
+          isReadOnly = false;
+          mountPoint = "/var/cache/jellyfin";
+          name = "cache";
+        }
+        {
+          hostPath = "/var/lib/jellyfin";
+          isReadOnly = false;
+          mountPoint = "/var/lib/jellyfin";
+          name = "jellyfin";
+        }
+      ];
+      vlan = "media";
+    };
     hoothoot = {
+      container = {
+        cpuQuota = "100%";
+        memoryMax = "1G";
+      };
       hostname = "hoothoot";
       ips = [
         {
@@ -119,6 +264,10 @@ _: {
       vlan = "notify";
     };
     igglybuff = {
+      container = {
+        cpuQuota = "100%";
+        memoryMax = "1G";
+      };
       hostname = "igglybuff";
       ips = [
         {
@@ -163,6 +312,10 @@ _: {
       shares = [ ];
     };
     machop = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
       hostname = "machop";
       ips = [
         {
@@ -226,6 +379,10 @@ _: {
       shares = [ ];
     };
     mankey = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "6G";
+      };
       hostname = "mankey";
       ips = [
         {
@@ -251,6 +408,10 @@ _: {
       vlan = "download";
     };
     meowth = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
       hostname = "meowth";
       ips = [
         {
@@ -280,6 +441,10 @@ _: {
       shares = [ ];
     };
     mr-mime = {
+      container = {
+        cpuQuota = "300%";
+        memoryMax = "8G";
+      };
       hostname = "mr-mime";
       ips = [
         {
@@ -317,6 +482,10 @@ _: {
       vlan = "log";
     };
     natu = {
+      container = {
+        cpuQuota = "100%";
+        memoryMax = "1G";
+      };
       hostname = "natu";
       ips = [
         {
@@ -330,6 +499,11 @@ _: {
     };
     nidoking = {
       container = {
+        # NVENC/CUDA needs the full driver device set, not just nvidia0:
+        # libcuda opens nvidiactl and nvidia-uvm before touching the GPU
+        # itself (same set as modules/jellyfin). DeviceAllow only opens the
+        # container's cgroup gate; nspawn's private /dev exposes just API
+        # nodes, so each device is also bind-mounted via bindMounts below.
         allowedDevices = [
           {
             modifier = "rwm";
@@ -343,7 +517,60 @@ _: {
             modifier = "rwm";
             node = "/dev/nvidia0";
           }
+          {
+            modifier = "rw";
+            node = "/dev/nvidiactl";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm-tools";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-modeset";
+          }
         ];
+        # Driver userspace (libcuda.so.1, libnvidia-encode.so.1) for the
+        # cudaSupport ffmpeg build; dragonite's hardware.graphics provides
+        # /run/opengl-driver on the host.
+        bindMounts = {
+          dri = {
+            hostPath = "/dev/dri";
+            isReadOnly = false;
+            mountPoint = "/dev/dri";
+          };
+          "nvidia-uvm" = {
+            hostPath = "/dev/nvidia-uvm";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm";
+          };
+          "nvidia-uvm-tools" = {
+            hostPath = "/dev/nvidia-uvm-tools";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm-tools";
+          };
+          nvidiactl = {
+            hostPath = "/dev/nvidiactl";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidiactl";
+          };
+          "nvidia-modeset" = {
+            hostPath = "/dev/nvidia-modeset";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-modeset";
+          };
+          "opengl-driver" = {
+            hostPath = "/run/opengl-driver";
+            isReadOnly = true;
+            mountPoint = "/run/opengl-driver";
+          };
+        };
+        cpuQuota = "300%";
+        memoryMax = "8G";
       };
       hostname = "nidoking";
       ips = [
@@ -380,6 +607,10 @@ _: {
       vlan = "nextcloud";
     };
     nidorina = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "3G";
+      };
       hostname = "nidorina";
       ips = [
         {
@@ -406,6 +637,10 @@ _: {
       vlan = "r-proxy";
     };
     nidorino = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "3G";
+      };
       hostname = "nidorino";
       ips = [
         {
@@ -429,6 +664,10 @@ _: {
       vlan = "auth";
     };
     oddish = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
       hostname = "oddish";
       ips = [
         {
@@ -484,6 +723,10 @@ _: {
       shares = [ ];
     };
     poliwag = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
       hostname = "poliwag";
       ips = [
         {
@@ -520,10 +763,12 @@ _: {
     };
     porygon = {
       container = {
+        cpuQuota = "600%";
         extraFlags = [
           "--system-call-filter=keyctl"
           "--system-call-filter=bpf"
         ];
+        memoryMax = "8G";
       };
       hostname = "porygon";
       ips = [
@@ -590,6 +835,10 @@ _: {
       vlan = "game";
     };
     slowpoke = {
+      container = {
+        cpuQuota = "300%";
+        memoryMax = "3G";
+      };
       hostname = "slowpoke";
       ips = [
         {
@@ -601,7 +850,34 @@ _: {
       shares = [ ];
       vlan = "download";
     };
+    staryu = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
+      hostname = "staryu";
+      ips = [
+        {
+          address = "192.168.5.7";
+          fqdn = "staryu.local";
+        }
+      ];
+      macAddress = "02:42:c0:a8:05:07";
+      shares = [
+        {
+          hostPath = "/var/lib/staryu";
+          isReadOnly = false;
+          mountPoint = "/var/lib";
+          name = "staryu";
+        }
+      ];
+      vlan = "r-proxy";
+    };
     tentacruel = {
+      container = {
+        cpuQuota = "200%";
+        memoryMax = "2G";
+      };
       hostname = "tentacruel";
       ips = [
         {
@@ -711,6 +987,10 @@ _: {
       vlan-tag = 6;
     }
     {
+      name = "media";
+      vlan-tag = 50;
+    }
+    {
       name = "wlan";
       vlan-tag = 8;
     }
@@ -741,6 +1021,10 @@ _: {
     {
       name = "headscale";
       vlan-tag = 25;
+    }
+    {
+      name = "unifi";
+      vlan-tag = 40;
     }
   ];
 
@@ -799,14 +1083,8 @@ _: {
       protocol = "dns";
       subdomain = null;
     };
-    buildbot = {
-      authelia = false;
-      ipv4 = "192.168.5.5";
-      pbPort = 9989;
-      pbProtocol = "tcp";
-      port = 8010;
-      protocol = "http";
-      subdomain = "buildbot";
+    cadvisor = {
+      port = 8082;
     };
     cicd = {
       authelia = false;
@@ -842,7 +1120,7 @@ _: {
     };
     firefox-syncserver = {
       authelia = false;
-      ipv4 = "127.0.0.1";
+      ipv4 = "192.168.5.7";
       port = 5002;
       protocol = "http";
       subdomain = "firefox-syncserver";
@@ -897,7 +1175,7 @@ _: {
     jellyfin = {
       authelia = false;
       https-port = 8920;
-      ipv4 = "192.168.1.220";
+      ipv4 = "192.168.50.2";
       port = 8096;
       protocol = "http";
       subdomain = "jellyfin";
@@ -1083,10 +1361,22 @@ _: {
     };
     unifi = {
       authelia = true;
-      ipv4 = "192.168.1.220";
+      ipv4 = "192.168.40.2";
       port = 8443;
       protocol = "https";
       subdomain = "unifi";
+      users = {
+        groups = {
+          unifi = {
+            gid = 976;
+          };
+        };
+        users = {
+          unifi = {
+            uid = 977;
+          };
+        };
+      };
     };
     valheim = {
       authelia = false;

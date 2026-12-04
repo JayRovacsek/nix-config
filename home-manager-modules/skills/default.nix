@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
 
   inherit (self.packages.${system})
     anthropic-skills
@@ -232,6 +232,7 @@ let
     // wshobsonSkills
     # Local
     // {
+      container-load-profiling = ./skills/container-load-profiling;
       extension-vetting = ./skills/extension-vetting;
       git-commit = ./skills/git-commit;
       nix-build-verification = ./skills/nix-build-verification;

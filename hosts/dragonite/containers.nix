@@ -96,22 +96,32 @@ let
   # below since they are files, not directories.
   stateHostPaths = name: mapAttrsToList (_n: f: "/var/lib/${name}/${f.path}") (stateFilesFor name);
 
-  # Extract all bind mount host paths from all containers
-  bindMountHostPaths = unique (
-    concatLists (
-      mapAttrsToList (
-        containerName: containerCfg:
-        builtins.filter (path: !(builtins.elem path (stateHostPaths containerName))) (
-          mapAttrsToList (_mountName: mountCfg: mountCfg.hostPath) (containerCfg.bindMounts or { })
+  # Extract all bind mount host paths from all containers. Device nodes and
+  # runtime paths (/dev/*, /run/*) are excluded: they already exist on the
+  # host, and a tmpfiles `d` rule would chmod live device nodes (breaking
+  # access for service users), so only data directories are seeded.
+  bindMountHostPaths =
+    builtins.filter
+      (path: builtins.isString path && !(lib.hasPrefix "/dev/" path || lib.hasPrefix "/run/" path))
+      (
+        unique (
+          concatLists (
+            mapAttrsToList (
+              containerName: containerCfg:
+              builtins.filter (path: !(builtins.elem path (stateHostPaths containerName))) (
+                mapAttrsToList (_mountName: mountCfg: mountCfg.hostPath) (containerCfg.bindMounts or { })
+              )
+            ) (config.containers or { })
+          )
         )
-      ) (config.containers or { })
-    )
-  );
+      );
 
   varLibRules = builtins.map (path: "d ${path} 0755 root root - -") bindMountHostPaths;
 
   partyMembers = [
     "bellsprout"
+    "clefairy"
+    "goldeen"
     "hoothoot"
     "igglybuff"
     "machop"
@@ -126,6 +136,7 @@ let
     "poliwag"
     "porygon"
     "slowpoke"
+    "staryu"
     "tentacruel"
   ];
 
@@ -147,70 +158,123 @@ let
     inherit (x) macAddress vlan shares;
     container = x.container or { };
   }) partyCommonConfigs;
+
+  # ---------------------------------------------------------------------------
+  # Per-container resource limits
+  #
+  # The containers module invokes systemd-nspawn with --keep-unit, which
+  # disables --property= (systemd-nspawn(1)), so limits cannot be passed as
+  # nspawn flags. With --keep-unit the payload runs in the container@<name>
+  # service's own cgroup, so cpuQuota/memoryMax declared under a host's
+  # `container` config are applied as properties on that unit instead.
+  # ---------------------------------------------------------------------------
+
+  limitProperties = {
+    cpuQuota = "CPUQuota";
+    memoryMax = "MemoryMax";
+  };
+
+  containerServiceLimits = builtins.foldl' (
+    acc: pokemon:
+    let
+      limits = builtins.intersectAttrs limitProperties pokemon.container;
+    in
+    lib.recursiveUpdate acc (
+      lib.optionalAttrs (limits != { }) {
+        "container@${pokemon.name}".serviceConfig = lib.mapAttrs' (
+          opt: value: lib.nameValuePair limitProperties.${opt} value
+        ) limits;
+      }
+    )
+  ) { } party;
+
+  # Stale-veth cleanup: nixos-containers adds --network-veth when localMacAddress
+  # is set, but its own preStart only deletes a stale vb-<name> when
+  # hostAddress/localAddress are set (not for our hostBridge+macAddress config).
+  # After an unclean stop the veth survives and every restart collides with it
+  # ("Failed to add new veth interfaces ... File exists"). Delete it unconditionally
+  # before start, replicating the cleanup the upstream gate omits.
+  containerVethCleanup = builtins.foldl' (
+    acc: pokemon:
+    lib.recursiveUpdate acc {
+      "container@${pokemon.name}".serviceConfig.ExecStartPre = lib.mkBefore [
+        (pkgs.writeShellScript "container-clean-veth-${pokemon.name}" ''
+          ${pkgs.iproute2}/bin/ip link del "vb-${pokemon.name}" 2>/dev/null || true
+          ${pkgs.iproute2}/bin/ip link del "ve-${pokemon.name}" 2>/dev/null || true
+        '')
+      ];
+    }
+  ) { } party;
 in
 {
   systemd.tmpfiles.rules = varLibRules ++ agenixRules ++ stateFileRules;
 
+  systemd.services = lib.recursiveUpdate containerServiceLimits containerVethCleanup;
+
   containers = builtins.foldl' (
     acc: pokemon:
     lib.recursiveUpdate acc {
-      "${pokemon.name}" = pokemon.container // {
-        autoStart = true;
+      "${pokemon.name}" =
+        (builtins.removeAttrs pokemon.container (builtins.attrNames limitProperties))
+        // {
+          autoStart = true;
 
-        ephemeral = true;
+          ephemeral = true;
 
-        privateNetwork = true;
+          privateNetwork = true;
 
-        localMacAddress = pokemon.macAddress;
-        hostBridge = "br-${pokemon.vlan}";
+          localMacAddress = pokemon.macAddress;
+          hostBridge = "br-${pokemon.vlan}";
 
-        bindMounts = {
-          agenix = {
-            hostPath = "/agenix/${builtins.hashString "md5" pokemon.name}";
-            mountPoint = "/agenix";
-            isReadOnly = false;
-          };
-        }
-        // lib.mapAttrs' (
-          _name: f:
-          lib.nameValuePair _name {
-            hostPath = "/var/lib/${pokemon.name}/${f.path}";
-            mountPoint = "/${f.path}";
-            isReadOnly = true;
-          }
-        ) (stateFilesFor pokemon.name)
-        //
-          (builtins.foldl' (
-            acc: share:
-            acc
+          bindMounts =
+            (pokemon.container.bindMounts or { })
             // {
-              "${share.name}" = {
-                inherit (share)
-                  hostPath
-                  mountPoint
-                  isReadOnly
-                  ;
+              agenix = {
+                hostPath = "/agenix/${builtins.hashString "md5" pokemon.name}";
+                mountPoint = "/agenix";
+                isReadOnly = false;
               };
             }
-          ) { })
-            pokemon.shares;
+            // lib.mapAttrs' (
+              _name: f:
+              lib.nameValuePair _name {
+                hostPath = "/var/lib/${pokemon.name}/${f.path}";
+                mountPoint = "/${f.path}";
+                isReadOnly = true;
+              }
+            ) (stateFilesFor pokemon.name)
+            //
+              (builtins.foldl' (
+                acc: share:
+                acc
+                // {
+                  "${share.name}" = {
+                    inherit (share)
+                      hostPath
+                      mountPoint
+                      isReadOnly
+                      ;
+                  };
+                }
+              ) { })
+                pokemon.shares;
 
-        specialArgs = { inherit self; };
+          specialArgs = { inherit self; };
 
-        config = _: {
-          nixpkgs.config = {
-            allowUnfree = lib.mkForce true;
-            cudaSupport = true;
+          config = _: {
+            nixpkgs.config = {
+              allowUnfree = lib.mkForce true;
+              cudaSupport = true;
+            };
+            age = {
+              identityPaths = [
+                "/agenix/id-ed25519-${pokemon.name}-primary"
+              ];
+            };
+            container-guest.stateBindMounts = true;
+            imports = [ ../${pokemon.name} ];
           };
-          age = {
-            identityPaths = [
-              "/agenix/id-ed25519-${pokemon.name}-primary"
-            ];
-          };
-          container-guest.stateBindMounts = true;
-          imports = [ ../${pokemon.name} ];
         };
-      };
     }
   ) { } party;
 

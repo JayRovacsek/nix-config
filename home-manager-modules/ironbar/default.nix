@@ -1,7 +1,7 @@
 # https://github.com/JakeStanger/ironbar/wiki/configuration-guide
 { pkgs, self, ... }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   inherit (self.common.colour-schemes.tomorrow-night-blue-base16)
     base00
     base01
