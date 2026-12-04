@@ -181,7 +181,7 @@ _: {
             mountPoint = "/run/opengl-driver";
           };
         };
-        cpuQuota = "300%";
+        cpuQuota = "600%";
         memoryMax = "6G";
       };
       hostname = "goldeen";
@@ -381,7 +381,7 @@ _: {
     mankey = {
       container = {
         cpuQuota = "200%";
-        memoryMax = "6G";
+        memoryMax = "8G";
       };
       hostname = "mankey";
       ips = [
@@ -570,7 +570,7 @@ _: {
           };
         };
         cpuQuota = "300%";
-        memoryMax = "8G";
+        memoryMax = "10G";
       };
       hostname = "nidoking";
       ips = [
