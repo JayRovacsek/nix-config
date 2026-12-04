@@ -7,7 +7,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
 
   inherit (python3Packages)
     bencode-py

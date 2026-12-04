@@ -7,7 +7,7 @@
 }:
 let
   cfg = config.services.velociraptor;
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   format = pkgs.formats.yaml { };
 in
 {

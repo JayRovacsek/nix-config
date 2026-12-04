@@ -6,7 +6,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
 
   server = {
     options = {

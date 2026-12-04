@@ -6,7 +6,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   inherit (self.packages.${system})
     authelia-location-conf
     authelia-proxy-conf

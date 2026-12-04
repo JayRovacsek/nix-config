@@ -12,7 +12,7 @@ let
     mkSwitch
     mkConnection
     ;
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   inherit (lib) recursiveUpdate;
 
   # The nixos-container extractor only sees guests attached via `interfaces`

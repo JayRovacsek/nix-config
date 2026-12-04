@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
 
   required_packages =
     (with pkgs; [

@@ -54,7 +54,8 @@ let
   make-minimal-host =
     package-set: system-builder:
     let
-      inherit (package-set) system identifier pkgs;
+      inherit (package-set) identifier pkgs;
+      inherit (package-set.stdenv.hostPlatform) system;
       modules = self.common.modules.${identifier};
       specialArgs = {
         inherit self;
@@ -72,7 +73,8 @@ let
   make-minimal-microvm =
     package-set: system-builder:
     let
-      inherit (package-set) system identifier pkgs;
+      inherit (package-set) identifier pkgs;
+      inherit (package-set.stdenv.hostPlatform) system;
       modules = self.common.minimal-modules.${identifier};
       specialArgs = {
         inherit self;
