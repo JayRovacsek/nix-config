@@ -99,8 +99,7 @@ in
       "kvm-amd"
     ];
 
-    # https://offsite.guru/blog/halogen-strix-halo/
-    kernelPackages = pkgs.linuxPackages_7_2;
+    kernelPackages = pkgs.linuxPackages_7_3;
 
     lanzaboote = {
       enable = true;

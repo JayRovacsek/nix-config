@@ -1,6 +1,6 @@
 { pkgs, self, ... }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   inherit (self.packages.${system}) eww-sleek-bar;
 
   hack-font = pkgs.nerd-fonts.hack;

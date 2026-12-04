@@ -38,9 +38,11 @@ let
   cachePrefix = if cfg.runtime == "oci" then "/cache" else cfg.cacheDir;
   apiPort = if cfg.runtime == "oci" then cfg.containerPort else cfg.hostPort;
 
-  # The XRT tree the NPU sidecar expects at /opt/xilinx/xrt: a store path
-  # when npu.xrtPackage is set (e.g. this flake's vendored xrt-amdxdna),
-  # otherwise the host directory named by npu.xrtDir.
+  # The XRT tree the NPU sidecar expects: a store path when npu.xrtPackage is
+  # set (e.g. this flake's vendored xrt-amdxdna), otherwise the host directory
+  # named by npu.xrtDir. Used for XILINX_XRT (both runtimes) and, on oci, the
+  # read-only volume mount. The package runtime no longer needs a tmpfiles
+  # symlink: its entrypoint already rewrites /opt/xilinx/xrt to the store path.
   xrtSource =
     if cfg.npu.xrtPackage != null then "${cfg.npu.xrtPackage}/opt/xilinx/xrt" else cfg.npu.xrtDir;
 
@@ -144,8 +146,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = self.packages.${pkgs.system}.halogen-flash-server;
-      defaultText = lib.literalExpression "self.packages.\${pkgs.system}.halogen-flash-server";
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.halogen-flash-server;
+      defaultText = lib.literalExpression "self.packages.\${pkgs.stdenv.hostPlatform.system}.halogen-flash-server";
       description = ''
         The halogen-flash-server package to run when runtime is "package".
         Defaults to this flake's own package; set to any derivation providing
@@ -256,11 +258,9 @@ in
         default = "/opt/xilinx/xrt";
         description = ''
           Host XRT directory mounted read-only into the container by the oci
-          runtime. The package runtime's entrypoint hardcodes this path and
-          nixpkgs carries no XRT package, so the package runtime needs XRT
-          provided out of band (docs/NPU.md); without it the NPU engine
-          refuses to start while the Flash model keeps serving. Ignored when
-          xrtPackage is set.
+          runtime. On the package runtime it only feeds XILINX_XRT (the
+          entrypoint's /opt/xilinx/xrt preflight is rewritten to the package's
+          own vendored XRT at build time). Ignored when xrtPackage is set.
         '';
       };
 
@@ -271,10 +271,11 @@ in
         description = ''
           A derivation providing opt/xilinx/xrt (XRT with the amdxdna NPU
           plugin) to use instead of the host path in xrtDir. When set, the
-          package runtime symlinks /opt/xilinx/xrt to it via tmpfiles and the
-          oci runtime mounts it read-only at that path, so hosts without a
-          distro XRT install (nixpkgs has none) still satisfy the entrypoint's
-          hardcoded /opt/xilinx/xrt/lib check.
+          package runtime points XILINX_XRT at it (its entrypoint's
+          /opt/xilinx/xrt preflight is rewritten to the package's own vendored
+          XRT at build time), and the oci runtime mounts it read-only at that
+          path, so hosts without a distro XRT install (nixpkgs has none) still
+          satisfy the entrypoint's /opt/xilinx/xrt/lib check.
         '';
       };
     };
@@ -353,12 +354,6 @@ in
         # create it so the tree can be populated without a manual mkdir.
         ++ lib.optionals cfg.npu.enable [
           "d ${cfg.modelDir}/npu 0755 root root - -"
-        ]
-        # The entrypoint hardcodes /opt/xilinx/xrt/lib; on the package
-        # runtime, point it at the xrtPackage tree via symlink (the oci
-        # runtime gets it as a volume mount instead).
-        ++ lib.optionals (cfg.runtime == "package" && cfg.npu.enable && cfg.npu.xrtPackage != null) [
-          "L /opt/xilinx/xrt - - - - ${xrtSource}"
         ];
 
         # Records the pinned HF revision so the model pull can be validated and

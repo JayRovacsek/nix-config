@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   inherit (self) common;
   inherit (self.common.home-manager-module-sets) cli;
   inherit (self.lib) merge;

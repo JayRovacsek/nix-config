@@ -7,7 +7,7 @@
 }:
 let
   cfg = config.services.velociraptor;
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   format = pkgs.formats.yaml { };
 in
 {
@@ -51,47 +51,44 @@ in
     };
   };
 
-  config =
-    lib.mkIf
-      (pkgs.stdenv.hostPlatform.isLinux && (cfg.client.enable || cfg.server.enable))
-      {
-        networking.firewall = {
-          allowedTCPPorts =
-            with cfg.server.configuration;
-            lib.optionals (cfg.server.enable && cfg.server.openFirewall) [
-              API.bind_port
-              Frontend.bind_port
-              GUI.bind_port
-              Monitoring.bind_port
-            ];
-        };
+  config = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && (cfg.client.enable || cfg.server.enable)) {
+    networking.firewall = {
+      allowedTCPPorts =
+        with cfg.server.configuration;
+        lib.optionals (cfg.server.enable && cfg.server.openFirewall) [
+          API.bind_port
+          Frontend.bind_port
+          GUI.bind_port
+          Monitoring.bind_port
+        ];
+    };
 
-        systemd.services.velociraptor-client = lib.mkIf cfg.client.enable {
-          inherit (cfg.client) enable;
-          description = "Velociraptor client service";
-          restartIfChanged = true;
+    systemd.services.velociraptor-client = lib.mkIf cfg.client.enable {
+      inherit (cfg.client) enable;
+      description = "Velociraptor client service";
+      restartIfChanged = true;
 
-          serviceConfig = {
-            Restart = "on-failure";
+      serviceConfig = {
+        Restart = "on-failure";
 
-            ExecStart = "${cfg.package}/bin/velociraptor client -c ${format.generate "config.yaml" cfg.client.configuration} ${lib.escapeShellArgs cfg.client.extraFlags}";
-          };
-
-          wantedBy = [ "multi-user.target" ];
-        };
-
-        systemd.services.velociraptor-server = lib.mkIf cfg.server.enable {
-          inherit (cfg.server) enable;
-          description = "Velociraptor server service";
-          restartIfChanged = true;
-
-          serviceConfig = {
-            Restart = "on-failure";
-
-            ExecStart = "${cfg.package}/bin/velociraptor gui -c ${format.generate "config.yaml" cfg.server.configuration} ${lib.escapeShellArgs cfg.server.extraFlags}";
-          };
-
-          wantedBy = [ "multi-user.target" ];
-        };
+        ExecStart = "${cfg.package}/bin/velociraptor client -c ${format.generate "config.yaml" cfg.client.configuration} ${lib.escapeShellArgs cfg.client.extraFlags}";
       };
+
+      wantedBy = [ "multi-user.target" ];
+    };
+
+    systemd.services.velociraptor-server = lib.mkIf cfg.server.enable {
+      inherit (cfg.server) enable;
+      description = "Velociraptor server service";
+      restartIfChanged = true;
+
+      serviceConfig = {
+        Restart = "on-failure";
+
+        ExecStart = "${cfg.package}/bin/velociraptor gui -c ${format.generate "config.yaml" cfg.server.configuration} ${lib.escapeShellArgs cfg.server.extraFlags}";
+      };
+
+      wantedBy = [ "multi-user.target" ];
+    };
+  };
 }

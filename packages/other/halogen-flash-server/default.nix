@@ -21,15 +21,23 @@
   ...
 }:
 let
-  version = "0.20.6";
+  version = "0.21.0";
+
+  # Vendored XRT (with the amdxdna NPU plugin). The 0.21.0 image bundles its
+  # own XRT at /opt/xilinx/xrt plus /opt/halogen/npu/xrt.sha256, but this
+  # package extracts only the halogen payload (not that tree), and the
+  # bundled XRT's RUNPATH would not be patched anyway. Instead the entrypoint's
+  # hardcoded /opt/xilinx/xrt is rewritten to this store path (see installPhase),
+  # so the NPU sidecar's preflight and loader both use the vendored XRT.
+  xrt-amdxdna = self.packages.${pkgs.stdenv.hostPlatform.system}.xrt-amdxdna;
 
   # The engine is closed-source (Peonist EULA): the only published artefact
   # is the OCI image, so the prebuilt ELF binaries are vendored from it.
   # pullImage speaks the registry API via skopeo (no Docker daemon needed).
   image = dockerTools.pullImage {
     imageName = "ghcr.io/peonist-ai/halogen-flash-server";
-    imageDigest = "sha256:f68892a56d8a1182645042574d702374bff402bb986ec4d49304cbe89483dbaf";
-    sha256 = "sha256-bWfSslKllRbfutruYbw/tE7VqtKCYj99eh3LX/8wrJM=";
+    imageDigest = "sha256:382e8296ff68fcd7deda7847a3bf4b55882d31041bec6bfb2dffe4ea9bb90de6";
+    sha256 = "sha256-bcE7ADvU2G/V4TIw5asDVU3zTWYficm9oxVNo9SdqW4=";
     finalImageName = "halogen-flash-server";
     finalImageTag = version;
   };
@@ -38,7 +46,7 @@ let
     owner = "peonist-ai";
     repo = "halogen-flash-server";
     rev = "v${version}";
-    sha256 = "00k36h8z0v58axdnxggp2jrxqnr236rxqg09b7w35nkywnxfspl3";
+    sha256 = "sha256-Srs/3McSkbuKM+5970e9gWlQTDqVFXSAw4ipspa8ZnQ=";
   };
 
   # serve_api.py and the bundled tools import the fastapi/starlette/pydantic
@@ -145,17 +153,15 @@ stdenv.mkDerivation (finalAttrs: {
   # flash_serve and halogen-tools link libamdhip64.so.7 and
   # libhipblaslt.so.1; their Debian RUNPATH is rewritten to these.
   # stdenv.cc.cc.lib supplies libstdc++/libgcc_s, which the Debian-built
-  # binaries also need. halogen-npu links libxrt_coreutil.so.2 (AMD XRT),
-  # which nixpkgs does not carry and the image does not bundle either; it
-  # used to be tolerated as a missing dep, leaving the binary unloadable
-  # unless the host put XRT on the loader path. The vendored xrt-amdxdna
-  # package is now a buildInput, so patchelf rewrites the RUNPATH to its
-  # store lib dir and the NPU sidecar loads XRT directly from the store.
+  # binaries also need. halogen-npu links libxrt_coreutil.so.2 (AMD XRT);
+  # the vendored xrt-amdxdna buildInput lets patchelf rewrite that RUNPATH to
+  # its store lib dir, and the entrypoint's /opt/xilinx/xrt preflight is
+  # rewritten to the same store path so the sidecar starts without a host XRT.
   buildInputs = [
     rocmPackages.clr
     rocmPackages.hipblaslt
     stdenv.cc.cc.lib
-    self.packages.${pkgs.system}.xrt-amdxdna
+    xrt-amdxdna
   ];
 
   dontConfigure = true;
@@ -242,6 +248,7 @@ stdenv.mkDerivation (finalAttrs: {
       -e "s|/usr/local/bin/halogen-npu|$out/bin/halogen-npu|g" \
       -e "s|/usr/local/bin/halogen-healthcheck|$out/bin/halogen-healthcheck|g" \
       -e "s|/opt/halogen|$out/opt/halogen|g" \
+      -e "s|/opt/xilinx/xrt|${xrt-amdxdna}/opt/xilinx/xrt|g" \
       -e "s|/halogen/tools|$out/share/halogen/tools|g" \
       -e "s|python3|${pythonEnv}/bin/python3|g" \
       $src/deploy/entrypoint.sh > $out/libexec/halogen-entrypoint.sh

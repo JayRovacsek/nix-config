@@ -8,7 +8,7 @@
   ...
 }:
 let
-  inherit (pkgs) system;
+  inherit (pkgs.stdenv.hostPlatform) system;
   inherit (self.packages.${system})
     eww-battery
     eww-mem-ad

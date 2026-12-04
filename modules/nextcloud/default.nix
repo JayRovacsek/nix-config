@@ -12,7 +12,7 @@ let
   zfsServiceSupported =
     config.services.zfs.autoScrub.enable || config.services.zfs.autoSnapshot.enable;
 
-  package = pkgs.nextcloud34;
+  package = pkgs.nextcloud35;
 
   inherit (self.lib) certificates;
   certificate-lib = certificates pkgs;
@@ -50,8 +50,22 @@ in
     443
   ];
 
+  # Trust the self-signed certificate so go-vod's health check (nc_url in
+  # settings below) verifies when connecting back over HTTPS.
+  security.pki.certificates = [ (builtins.readFile "${cert}/share/self-signed.crt") ];
+
   services = {
-    mysql.settings.mysqld.innodb_buffer_pool_size = "2G";
+    # Tunings addressing the Nextcloud admin "Database checks" findings:
+    # enable the slow query log, lower the threshold so problematic queries
+    # are caught earlier, and enlarge the InnoDB redo log to reduce checkpoint
+    # pressure. innodb_log_file_size requires a service restart to take
+    # effect; MySQL recreates the redo log files on the next clean start.
+    mysql.settings.mysqld = {
+      innodb_buffer_pool_size = "2G";
+      innodb_log_file_size = "256M";
+      long_query_time = "2";
+      slow_query_log = "ON";
+    };
 
     nextcloud = {
       inherit (self.common.config.services.nextcloud) hostName;
@@ -155,11 +169,18 @@ in
 
         "memories.exiftool" = "${pkgs.exiftool}/bin/exiftool";
 
-        "memories.vod.disable" = true;
+        # jellyfin-ffmpeg carries the tonemap_cuda filter memories uses for
+        # HDR tone-mapping (the admin panel toggle); nvenc support comes from
+        # the cudaSupport build plus the /run/opengl-driver bind mount.
+        "memories.vod.ffmpeg" = "${pkgs.jellyfin-ffmpeg}/bin/ffmpeg";
 
-        "memories.vod.ffmpeg" = "${pkgs.ffmpeg-full}/bin/ffmpeg";
+        "memories.vod.ffprobe" = "${pkgs.jellyfin-ffmpeg}/bin/ffprobe";
 
-        "memories.vod.ffprobe" = "${pkgs.ffmpeg-full}/bin/ffprobe";
+        # Use the real hostname over HTTPS: the vhost's forceSSL redirect
+        # turns http://localhost:80 into https://localhost, which go-vod's
+        # health check cannot verify. The cert is trusted via security.pki
+        # above.
+        "memories.vod.nc_url" = "https://${config.services.nextcloud.hostName}";
 
         "memories.vod.nvenc" = true;
 
@@ -332,18 +353,53 @@ in
   # nextcloud, however they are either dependent on nextcloud-setup
   # or phpfpm-nextcloud so we do not need to add the after here as it's
   # implied.
+  #
+  # An unclean shutdown can leave MySQL's transaction cache log (tc.log) in a
+  # corrupt state, which stops mysqld from starting. A single oneshot unit
+  # removes the stale file from the MySQL data directory (on dragonite this is
+  # bind-mounted from /var/lib/mysql-nextcloud via the host's shares); both
+  # mysql and the nextcloud services depend on it so the cleanup runs once,
+  # before any of them start.
   systemd.services =
     let
-      after = lib.optionals (zfsBootSupported || zfsServiceSupported) [
+      zfsAfter = lib.optionals (zfsBootSupported || zfsServiceSupported) [
         "zfs-mount.service"
       ];
+      tcLogCleanup = "mysql-tc-log-cleanup.service";
     in
     {
-      nextcloud-setup = {
-        inherit after;
+      mysql-tc-log-cleanup = {
+        description = "Remove stale MySQL tc.log to allow startup after an unclean shutdown";
+        after = zfsAfter;
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.coreutils}/bin/rm -f ${config.services.mysql.dataDir}/tc.log";
+        };
       };
+
+      mysql = {
+        after = [ tcLogCleanup ];
+        wants = [ tcLogCleanup ];
+      };
+
+      nextcloud-setup = {
+        after = zfsAfter ++ [ tcLogCleanup ];
+        wants = [ tcLogCleanup ];
+      };
+
       phpfpm-nextcloud = {
-        inherit after;
+        after = zfsAfter ++ [ tcLogCleanup ];
+        wants = [ tcLogCleanup ];
+
+        # go-vod is spawned by memories from a php-fpm worker, so it runs
+        # inside this unit's sandbox. The phpfpm module sets PrivateDevices,
+        # which hides the container's bind-mounted NVIDIA devices, so
+        # ffmpeg's NVENC init fails (500 on init.m4s, no GPU activity).
+        # Open the device gate for this unit; the container's DeviceAllow
+        # already permits the devices. LD_LIBRARY_PATH exposes the driver
+        # userspace ffmpeg dlopens (same as modules/jellyfin).
+        environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+        serviceConfig.PrivateDevices = lib.mkForce false;
       };
     };
 

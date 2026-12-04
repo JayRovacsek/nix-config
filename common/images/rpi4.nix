@@ -3,7 +3,8 @@ let
   inherit (self.inputs) nixos-raspberrypi;
 
   inherit (self.common.package-sets) aarch64-linux-unstable;
-  inherit (aarch64-linux-unstable) system identifier;
+  inherit (aarch64-linux-unstable) identifier;
+  inherit (aarch64-linux-unstable.stdenv.hostPlatform) system;
 
   modules = self.common.modules.${identifier} ++ [
     self.nixosModules.raspberry-pi-4
@@ -26,8 +27,7 @@ let
 
       system.stateVersion = "24.11";
 
-      users.users.root.openssh.authorizedKeys.keys =
-        self.common.config.services.openssh.public-keys;
+      users.users.root.openssh.authorizedKeys.keys = self.common.config.services.openssh.public-keys;
     }
   ];
 
