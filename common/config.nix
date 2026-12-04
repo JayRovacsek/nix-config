@@ -74,14 +74,29 @@ _: {
       hostname = "clefairy";
       ips = [
         {
-          address = "192.168.1.225";
+          address = "192.168.40.2";
           fqdn = "clefairy.local";
+        }
+        {
+          address = "192.168.40.2";
+          fqdn = "unifi.local";
+        }
+        {
+          address = "192.168.40.2";
+          fqdn = "unifi";
         }
       ];
       isDnsServer = false;
-      macAddress = "02:42:c0:a8:01:e1";
-      shares = [ ];
-      vlan = null;
+      macAddress = "02:42:c0:a8:28:02";
+      shares = [
+        {
+          hostPath = "/var/lib/unifi";
+          isReadOnly = false;
+          mountPoint = "/var/lib/unifi";
+          name = "unifi";
+        }
+      ];
+      vlan = "unifi";
     };
     dragonite = {
       hostname = "dragonite";
@@ -885,6 +900,10 @@ _: {
       name = "headscale";
       vlan-tag = 25;
     }
+    {
+      name = "unifi";
+      vlan-tag = 40;
+    }
   ];
 
   services = {
@@ -1220,7 +1239,7 @@ _: {
     };
     unifi = {
       authelia = true;
-      ipv4 = "192.168.1.220";
+      ipv4 = "192.168.40.2";
       port = 8443;
       protocol = "https";
       subdomain = "unifi";
