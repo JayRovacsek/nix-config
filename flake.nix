@@ -134,13 +134,6 @@
       url = "git+https://git.lix.systems/lix-project/lix?ref=refs/tags/2.96.0";
     };
 
-    microvm = {
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-      };
-      url = "github:astro/microvm.nix";
-    };
-
     nixbot = {
       inputs = {
         nixpkgs.follows = "nixpkgs";
@@ -440,7 +433,6 @@
             nixfmt = {
               enable = true;
               package = pkgs.nixfmt;
-              settings.width = 80;
             };
             prettier = {
               enable = true;
