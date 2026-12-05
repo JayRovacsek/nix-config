@@ -26,10 +26,6 @@ in
 
       dashboards.settings.providers = [
         {
-          name = "Blocky";
-          options.path = ./dashboards/blocky.json;
-        }
-        {
           name = "Blocky (v2)";
           options.path = ./dashboards/blocky-v2.json;
         }
