@@ -6,6 +6,7 @@
   gawk,
   systemd,
   hyprland,
+  self,
   ...
 }:
 with lib;
@@ -15,8 +16,12 @@ let
 
   meta = {
     description = "A simple shell wrapper for wofi to handle power events";
-    # TODO: resolve intersect-multiple-lists issue
-    inherit (wofi.meta) platforms;
+    platforms = self.lib.intersect-multiple-lists [
+      wofi.meta.platforms
+      gawk.meta.platforms
+      systemd.meta.platforms
+      hyprland.meta.platforms
+    ];
   };
 
   wofi-power-wrapped = pkgs.writeShellScriptBin "wofi-power" ''

@@ -7,6 +7,7 @@
   wofi,
   wf-recorder,
   gawk,
+  self,
   ...
 }:
 with lib;
@@ -16,8 +17,13 @@ let
 
   meta = {
     description = "A simple shell wrapper for record via wf-recorder or screenshotting via grim & slurp";
-    # TODO: resolve intersect-multiple-lists issue
-    inherit (grim.meta) platforms;
+    platforms = self.lib.intersect-multiple-lists [
+      grim.meta.platforms
+      slurp.meta.platforms
+      wofi.meta.platforms
+      wf-recorder.meta.platforms
+      gawk.meta.platforms
+    ];
   };
 
   waybar-screenshot-wrapped = pkgs.writeShellScriptBin "waybar-screenshot" ''
