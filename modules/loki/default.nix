@@ -35,7 +35,7 @@ in
 
       limits_config = {
         allow_structured_metadata = false;
-        max_query_series = 5000;
+        max_query_series = 100000;
       };
 
       schema_config.configs = [
