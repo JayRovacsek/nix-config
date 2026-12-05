@@ -124,30 +124,13 @@ let
     ];
   };
 
-  # Tail the JSON access log. Alloy 1.22's static converter does not support
-  # the useragent, geoip, labels or structured_metadata stages (verified with
-  # `alloy validate --config.format=static`). The json stage below promotes a
-  # curated set of fields (method, remote_addr, server_name, status, uri) to
-  # Loki labels at ingestion, so the grouping panels don't parse at query time.
-  # http_user_agent (along with request_time and body_bytes_sent) intentionally
-  # stays in the log line rather than as a label, to limit stream cardinality;
-  # the top-UA panel parses it with `| json`, and the numeric panels use
-  # `| json | unwrap`.
+  # Tail the JSON access log. Alloy 1.22's static converter supports the json
+  # stage, but it doesn't reliably promote labels here, so the JSON fields
+  # (status, method, uri, remote_addr, server_name, http_user_agent,
+  # request_time, body_bytes_sent) stay in the log line and are parsed in
+  # Grafana with `| json` at query time (proven to work).
   nginx-access-promtail-config = {
     job_name = "nginx-access";
-    pipeline_stages = [
-      {
-        json = {
-          expressions = {
-            method = "method";
-            remote_addr = "remote_addr";
-            server_name = "server_name";
-            status = "status";
-            uri = "uri";
-          };
-        };
-      }
-    ];
     static_configs = [
       {
         labels = {
