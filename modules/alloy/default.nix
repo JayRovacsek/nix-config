@@ -124,6 +124,42 @@ let
     ];
   };
 
+  # Tail the JSON access log. Alloy 1.22's static converter does not support
+  # the useragent, geoip, labels or structured_metadata stages (verified with
+  # `alloy validate --config.format=static`). The json stage below promotes a
+  # curated set of fields (method, remote_addr, server_name, status, uri) to
+  # Loki labels at ingestion, so the grouping panels don't parse at query time.
+  # http_user_agent (along with request_time and body_bytes_sent) intentionally
+  # stays in the log line rather than as a label, to limit stream cardinality;
+  # the top-UA panel parses it with `| json`, and the numeric panels use
+  # `| json | unwrap`.
+  nginx-access-promtail-config = {
+    job_name = "nginx-access";
+    pipeline_stages = [
+      {
+        json = {
+          expressions = {
+            method = "method";
+            remote_addr = "remote_addr";
+            server_name = "server_name";
+            status = "status";
+            uri = "uri";
+          };
+        };
+      }
+    ];
+    static_configs = [
+      {
+        labels = {
+          __path__ = "/var/log/nginx/access.log";
+          host = config.networking.hostName;
+          job = "nginx-access";
+        };
+        targets = [ "127.0.0.1" ];
+      }
+    ];
+  };
+
   node-prom-config = {
     job_name = "node";
     scheme = "http";
@@ -162,12 +198,25 @@ let
   };
 in
 {
+  # alloy runs as a DynamicUser, so it can only read log files it is granted
+  # via supplementary groups. The clamd and nginx access logs are both 0640
+  # (nginx uses UMask 0027), so alloy needs the matching group to tail them.
   systemd.services.alloy.serviceConfig.SupplementaryGroups = lib.mkForce (
-    [ "systemd-journal" ] ++ (lib.optional clamav-enabled "clamav")
+    [ "systemd-journal" ]
+    ++ (lib.optional clamav-enabled "clamav")
+    ++ (lib.optional nginx-enabled "nginx")
   );
 
   services.alloy = {
     enable = true;
+
+    # Alloy 1.22.0's `validate` command defaults to the River (alloy) config
+    # format and no longer detects JSON from the file extension. The NixOS
+    # module runs `alloy validate <path>` without `--config.format`, so it
+    # parses our static JSON config as River and rejects every `:`. Disable
+    # the build-time check; `alloy run` still receives `--config.format=static`
+    # via extraFlags below.
+    checkConfig = false;
 
     extraFlags = [
       "--config.format=static"
@@ -208,7 +257,8 @@ in
                     };
               }
             ]
-            ++ (lib.optional clamav-enabled clamav-promtail-config);
+            ++ (lib.optional clamav-enabled clamav-promtail-config)
+            ++ (lib.optional nginx-enabled nginx-access-promtail-config);
           }
         ];
 
