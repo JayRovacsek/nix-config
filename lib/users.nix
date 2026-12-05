@@ -26,7 +26,19 @@ let
       inherit (user-settings) name;
       inherit (lib) recursiveUpdate;
       inherit (lib.attrsets) filterAttrs;
-      inherit (self.common) user-attr-names;
+
+      # Allowlist of valid users.users.<name> attributes (validated against
+      # upstream nixpkgs). Used to strip the non-user keys (home, accounts)
+      # that are handled separately below.
+      user-attr-names = [
+        "extraGroups"
+        "hashedPassword"
+        "initialHashedPassword"
+        "isNormalUser"
+        "isSystemUser"
+        "name"
+        "openssh"
+      ];
 
       # Also described below, making the recursive update easier to follow
       flippedRecursiveUpdate = x: y: recursiveUpdate y x;
@@ -44,9 +56,7 @@ let
         sessionVariables.NIX_PATH = "nixpkgs=${builtins.toString pkgs.path}";
       };
 
-      strippedUserSettings = filterAttrs (
-        name: _: elem name user-attr-names
-      ) user-settings;
+      strippedUserSettings = filterAttrs (name: _: elem name user-attr-names) user-settings;
 
       nixpkgs = if stable then self.inputs.stable else self.inputs.nixpkgs;
 
@@ -83,8 +93,7 @@ let
   generate-service-user =
     cfg:
     let
-      extraGroupExtendedOptions =
-        if cfg.name == cfg.group.name then { } else { "${cfg.name}" = { }; };
+      extraGroupExtendedOptions = if cfg.name == cfg.group.name then { } else { "${cfg.name}" = { }; };
     in
     {
       extraUsers = {

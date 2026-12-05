@@ -40,6 +40,5 @@ in
   tofu = import ./tofu { inherit self; };
   tofu-stacks = import ./tofu-stacks.nix { inherit self; };
   topology = import ./topology.nix { inherit self; };
-  user-attr-names = import ./user-attr-names.nix { };
   users = import ./users.nix { inherit self; };
 }
