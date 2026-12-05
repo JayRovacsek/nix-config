@@ -4059,7 +4059,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_io_size_sync_read_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_io_size_sync_read_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ name }}",
@@ -4289,7 +4289,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_io_size_async_read_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_io_size_async_read_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ name }}",
@@ -4519,7 +4519,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_io_size_scrub_read_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_io_size_scrub_read_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ name }}",
@@ -4634,7 +4634,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_io_size_trim_write_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_io_size_trim_write_ind{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ name }}",
@@ -4776,7 +4776,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_latency_total_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_latency_total_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ pool }}",
@@ -4891,7 +4891,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_latency_total_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_latency_total_write{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ pool }}",
@@ -5006,7 +5006,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_latency_disk_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_latency_disk_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ pool }}",
@@ -5236,7 +5236,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_latency_sync_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_latency_sync_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ pool }}",
@@ -5466,7 +5466,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_latency_async_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_latency_async_read{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ pool }}",
@@ -5696,7 +5696,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_latency_scrub{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_latency_scrub{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ pool }}",
@@ -5811,7 +5811,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "exemplar": true,
-          "expr": "histogram_quantile(0.95, sum(rate(zpool_latency_trim{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le))",
+          "expr": "sum(rate(zpool_latency_trim{host=\"$host\",name=\"$pool\",vdev=\"root\"}[$__rate_interval])) by (le)",
           "format": "time_series",
           "interval": "",
           "legendFormat": "{{ pool }}",
