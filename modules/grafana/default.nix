@@ -45,6 +45,10 @@ in
           name = "Container Load";
           options.path = ./dashboards/container-load.json;
         }
+        {
+          name = "Nginx Access Logs";
+          options.path = ./dashboards/nginx.json;
+        }
       ];
 
       datasources.settings.datasources = [
