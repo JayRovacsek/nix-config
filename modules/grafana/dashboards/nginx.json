@@ -60,7 +60,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" | unwrap body_bytes_sent [$__range]))",
+          "expr": "sum(sum_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap body_bytes_sent [$__range]))",
           "instant": true,
           "legendFormat": "bytes sent",
           "range": false,
@@ -101,7 +101,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" [$__range]))",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range]))",
           "instant": true,
           "legendFormat": "requests",
           "range": false,
@@ -142,7 +142,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "count(count by (remote_addr) (count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" [$__range])))",
+          "expr": "count(count by (remote_addr) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
           "instant": true,
           "legendFormat": "clients",
           "range": false,
@@ -208,7 +208,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum by (method) (count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" [$__interval]))",
+          "expr": "sum by (method) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__interval]))",
           "legendFormat": "{{method}}",
           "range": true,
           "refId": "A"
@@ -253,7 +253,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum by (status) (count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" [$__range]))",
+          "expr": "sum by (status) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range]))",
           "instant": true,
           "legendFormat": "{{status}}",
           "range": false,
@@ -299,7 +299,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" | status=~\"2..\" [$__range])), \"status_class\", \"2xx\", \"\", \"\")",
+          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"2..\" [$__range])), \"status_class\", \"2xx\", \"\", \"\")",
           "instant": true,
           "legendFormat": "{{status_class}}",
           "range": false,
@@ -308,7 +308,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" | status=~\"3..\" [$__range])), \"status_class\", \"3xx\", \"\", \"\")",
+          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"3..\" [$__range])), \"status_class\", \"3xx\", \"\", \"\")",
           "instant": true,
           "legendFormat": "{{status_class}}",
           "range": false,
@@ -317,7 +317,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" | status=~\"4..\" [$__range])), \"status_class\", \"4xx\", \"\", \"\")",
+          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"4..\" [$__range])), \"status_class\", \"4xx\", \"\", \"\")",
           "instant": true,
           "legendFormat": "{{status_class}}",
           "range": false,
@@ -326,7 +326,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" | status=~\"5..\" [$__range])), \"status_class\", \"5xx\", \"\", \"\")",
+          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"5..\" [$__range])), \"status_class\", \"5xx\", \"\", \"\")",
           "instant": true,
           "legendFormat": "{{status_class}}",
           "range": false,
@@ -362,6 +362,10 @@
           {
             "matcher": { "id": "byName", "options": "Value" },
             "properties": [{ "id": "custom.width", "value": 120 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Time" },
+            "properties": [{ "id": "custom.hidden", "value": true }]
           }
         ]
       },
@@ -383,7 +387,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "topk(10, sum by (uri) (count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" [$__range])))",
+          "expr": "topk(10, sum by (uri) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
           "format": "table",
           "instant": true,
           "legendFormat": "__auto",
@@ -412,6 +416,10 @@
           {
             "matcher": { "id": "byName", "options": "Value" },
             "properties": [{ "id": "custom.width", "value": 120 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Time" },
+            "properties": [{ "id": "custom.hidden", "value": true }]
           }
         ]
       },
@@ -433,7 +441,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "topk(10, sum by (http_user_agent) (count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" [$__range])))",
+          "expr": "topk(10, sum by (http_user_agent) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
           "format": "table",
           "instant": true,
           "legendFormat": "__auto",
@@ -462,6 +470,10 @@
           {
             "matcher": { "id": "byName", "options": "Value" },
             "properties": [{ "id": "custom.width", "value": 120 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Time" },
+            "properties": [{ "id": "custom.hidden", "value": true }]
           }
         ]
       },
@@ -483,7 +495,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "topk(10, sum by (remote_addr) (count_over_time({job=\"nginx-access\"} | json | server_name=~\"$server_name\" [$__range])))",
+          "expr": "topk(10, sum by (remote_addr) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
           "format": "table",
           "instant": true,
           "legendFormat": "__auto",
@@ -542,7 +554,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "label_replace(quantile_over_time(0.5, {job=\"nginx-access\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p50\", \"\", \"\")",
+          "expr": "label_replace(quantile_over_time(0.5, {job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p50\", \"\", \"\")",
           "legendFormat": "{{quantile}}",
           "range": true,
           "refId": "A"
@@ -550,7 +562,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "label_replace(quantile_over_time(0.95, {job=\"nginx-access\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p95\", \"\", \"\")",
+          "expr": "label_replace(quantile_over_time(0.95, {job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p95\", \"\", \"\")",
           "legendFormat": "{{quantile}}",
           "range": true,
           "refId": "B"
@@ -558,7 +570,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "label_replace(quantile_over_time(0.99, {job=\"nginx-access\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p99\", \"\", \"\")",
+          "expr": "label_replace(quantile_over_time(0.99, {job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p99\", \"\", \"\")",
           "legendFormat": "{{quantile}}",
           "range": true,
           "refId": "C"
@@ -671,6 +683,23 @@
         "query": "authelia.rovacsek.com, binarycache.rovacsek.com, cicd.rovacsek.com, deluge.rovacsek.com, firefox-syncserver.rovacsek.com, grafana.rovacsek.com, home-assistant.rovacsek.com, jellyfin.rovacsek.com, jellyseerr.rovacsek.com, lidarr.rovacsek.com, nextcloud.rovacsek.com, ntfy.rovacsek.com, pfsense.rovacsek.com, prowlarr.rovacsek.com, radarr.rovacsek.com, sonarr.rovacsek.com, unifi.rovacsek.com",
         "skipUrlSync": false,
         "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+        "hide": 0,
+        "includeAll": true,
+        "label": "Host",
+        "multi": true,
+        "name": "host",
+        "options": [],
+        "query": "label_values({job=\"nginx-access\"}, host)",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
       }
     ]
   },
