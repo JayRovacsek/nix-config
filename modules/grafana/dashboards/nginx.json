@@ -450,6 +450,14 @@
         }
       ],
       "title": "Top user agents",
+      "transformations": [
+        {
+          "id": "sort",
+          "options": {
+            "fields": [{ "name": "Value", "reverse": true }]
+          }
+        }
+      ],
       "type": "table"
     },
     {
@@ -504,6 +512,14 @@
         }
       ],
       "title": "Top client IPs",
+      "transformations": [
+        {
+          "id": "sort",
+          "options": {
+            "fields": [{ "name": "Value", "reverse": true }]
+          }
+        }
+      ],
       "type": "table"
     },
     {
