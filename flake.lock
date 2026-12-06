@@ -138,11 +138,11 @@
     },
     "bleeding-edge": {
       "locked": {
-        "lastModified": 1796419836,
-        "narHash": "sha256-DPKZ+CGk0Ny0LfMQf26W63KSEbqnjfy/e7sZOeCBfYk=",
+        "lastModified": 1796529084,
+        "narHash": "sha256-3EziT0yARrfMZzFdfYLEKlHzMUddX8SUEpLPYK0TW14=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "8fc67288ad1abced083828b178a89889dad2f031",
+        "rev": "1a2907d8ca13949c1bfc8e29ac415487c7e5cd78",
         "type": "github"
       },
       "original": {
@@ -394,11 +394,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796401240,
-        "narHash": "sha256-glxniXYcE4w6t5i0SSfl2iRT1iNcT6n4J52KEZayFDA=",
+        "lastModified": 1796531898,
+        "narHash": "sha256-qbubcicmDsxsUVthUv5WFdfAdWdFfyQmlPjSkFQ4MZs=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "d1cf0f656eb69a0d2806b8ca8c58eeaabb71de7c",
+        "rev": "f06f91ad43ac40f9919a32d671feff3777260870",
         "type": "github"
       },
       "original": {
@@ -587,6 +587,27 @@
         "url": "https://git.lix.systems/lix-project/lix"
       }
     },
+    "microvm": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "spectrum": "spectrum"
+      },
+      "locked": {
+        "lastModified": 1796148669,
+        "narHash": "sha256-fFQUHk4pH4UgU3KfdW5+FxER3kft7UjLhJDoO3Me0RA=",
+        "owner": "astro",
+        "repo": "microvm.nix",
+        "rev": "b3d2faec8b67921d5ddbd424c52bef040f5d17d7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "astro",
+        "repo": "microvm.nix",
+        "type": "github"
+      }
+    },
     "nix": {
       "flake": false,
       "locked": {
@@ -611,11 +632,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796352728,
-        "narHash": "sha256-WCJhx2FSyKfD6WUafVV0uQdMSzxHh6deihCY1P5zvRg=",
+        "lastModified": 1796523853,
+        "narHash": "sha256-us7bWsz1Qd5gEaOZJKHCq27pdTbzyeg4hspXWum5Jhs=",
         "owner": "lnl7",
         "repo": "nix-darwin",
-        "rev": "577bc862f3874459327c8b4cdf40c276c7e3f496",
+        "rev": "63721512e2c96f940a270931d83ed79cc5e57497",
         "type": "github"
       },
       "original": {
@@ -950,11 +971,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796390992,
-        "narHash": "sha256-RaoLpew3Ttz7PHHsemYX1fgVHFCsfuYf0ZwMwkW0Dnw=",
+        "lastModified": 1796503806,
+        "narHash": "sha256-z7uvpc0noj9ZvVHZX0QtMgKmm2v17HHWy3dMpiG60Lg=",
         "owner": "nix-community",
         "repo": "nixpkgs-wayland",
-        "rev": "9ee60d29a7daa232fa8cb7814b2209651a7680b1",
+        "rev": "b4d4b9deb8ec53aed4656235b85b6a1e011c3156",
         "type": "github"
       },
       "original": {
@@ -976,11 +997,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796144338,
-        "narHash": "sha256-4gPWTIkBtpaCcMT4cdCvWtgMEJ0x4HTLpZMoA9AnIoA=",
+        "lastModified": 1796442931,
+        "narHash": "sha256-TqEYVphr9p7RNjDvKvQvd3O+Us1c2eGW1eFLfx7zp/0=",
         "owner": "nix-community",
         "repo": "nixvim",
-        "rev": "7d41d2cb455a3f1426e36339832b032731ef7d8b",
+        "rev": "070b345db450ac19f7da2c2782c4af59740d5872",
         "type": "github"
       },
       "original": {
@@ -1000,11 +1021,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796419854,
-        "narHash": "sha256-K4sYvdPkf4kBTOyHZkhV6P8ltmGHLKhakF6uXPjVMhA=",
+        "lastModified": 1796533025,
+        "narHash": "sha256-p3ivOcC7gjEddwpWk5iSj5v+WNpDZXgVY88mE6UYw7k=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "c3cdec3c999b33a0dcf47d839a0af1f5a266ac55",
+        "rev": "321195a4ace297ad82db2b61c67822f2b3f4f62a",
         "type": "github"
       },
       "original": {
@@ -1023,11 +1044,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796397452,
-        "narHash": "sha256-L57EZcNobZ6PjilyidH68EuRWvjvQxlPySjuHram1Qg=",
+        "lastModified": 1796423000,
+        "narHash": "sha256-vnIAxAvbECu5TXeLlreja8sClXIGx39e+GP3oWnJJh4=",
         "owner": "NuschtOS",
         "repo": "nixos-modules",
-        "rev": "88279ff091644aa307d37c39c146e4a8e9f9ef13",
+        "rev": "36a4ff4b4ea7ffac3c1ede7f5c3058267f0a890c",
         "type": "github"
       },
       "original": {
@@ -1080,6 +1101,7 @@
         "lanzaboote": "lanzaboote",
         "lib-aggregate": "lib-aggregate",
         "lix": "lix",
+        "microvm": "microvm",
         "nix-darwin": "nix-darwin",
         "nix-eval-jobs": "nix-eval-jobs",
         "nix-github-actions": "nix-github-actions",
@@ -1113,11 +1135,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796353221,
-        "narHash": "sha256-tKpgnniZzHs0eu/1P+dvZ2admRcLS/nXtul1D0QUlgg=",
+        "lastModified": 1796466421,
+        "narHash": "sha256-INKS/ZtvjXLYYer6IiYuZWTOlThOO5mYU5YprZkA4jc=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "1928353e39033deab9c4e158c48ece41258878ce",
+        "rev": "3c1261f35bbe790053bfd44c4878ff968f70842e",
         "type": "github"
       },
       "original": {
@@ -1126,13 +1148,29 @@
         "type": "github"
       }
     },
+    "spectrum": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786032750,
+        "narHash": "sha256-+Ba/kIn5BjvV7PN8bWOo7RoqgTY/Yv2M7qeMf3wS2Ag=",
+        "ref": "refs/heads/main",
+        "rev": "77d2389874bb092b8dbf05ecc5b1030372e80e98",
+        "revCount": 1417,
+        "type": "git",
+        "url": "https://spectrum-os.org/git/spectrum"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://spectrum-os.org/git/spectrum"
+      }
+    },
     "stable": {
       "locked": {
-        "lastModified": 1796420182,
-        "narHash": "sha256-DmYVJpvRQQYXkD+dejxpExU+BFTGTFd2qMXlFAn6SrY=",
+        "lastModified": 1796527028,
+        "narHash": "sha256-+23Uj2FKn1gvINxV0IlXfi61AwXhOa0itGCavZ+V7Zk=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "ef4db6bc87cbaf3428f8fec08be6d651997057ff",
+        "rev": "7863b62f5b37bbcc79d2cd768e6e6083bfcd6756",
         "type": "github"
       },
       "original": {
