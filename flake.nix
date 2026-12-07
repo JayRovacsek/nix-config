@@ -74,16 +74,6 @@
       url = "github:nix-community/home-manager";
     };
 
-    hydra-badge-api = {
-      inputs = {
-        devshell.follows = "devshell";
-        flake-utils.follows = "flake-utils";
-        git-hooks.follows = "git-hooks";
-        nixpkgs.follows = "nixpkgs";
-      };
-      url = "github:JayRovacsek/hydra-badge-api";
-    };
-
     impermanence = {
       inputs = {
         nixpkgs.follows = "nixpkgs";
@@ -351,9 +341,6 @@
           } accumulator
         ) { } self.common.home-manager-modules;
 
-        # Automated build configuration for local packages
-        hydraJobs = import ./hydra { inherit self lib; };
-
         # Useful functions to use throughout the flake
         lib = import ./lib { inherit self; };
 
@@ -474,6 +461,7 @@
                   "Flor"
                   "gastly"
                   "Gastly"
+                  "hass"
                   "initialize"
                   "initialized"
                   "Iy"
@@ -563,11 +551,6 @@
 
           checks = {
             # authelia-auth = import ./tests/authelia-auth.nix { inherit pkgs self; };
-
-            # anubis-integration = import ./tests/anubis-integration.nix {
-            #   inherit pkgs self;
-            # };
-            # anubis-proxy = import ./tests/anubis-proxy.nix { inherit pkgs self; };
 
             headscale-declarative = import ./tests/headscale-declarative.nix {
               inherit pkgs self;
