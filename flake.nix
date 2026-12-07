@@ -37,7 +37,6 @@
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
-        treefmt-nix.follows = "treefmt-nix";
       };
       url = "github:Mic92/direnv-instant";
     };
@@ -125,10 +124,7 @@
     };
 
     nixbot = {
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        treefmt-nix.follows = "treefmt-nix";
-      };
+      inputs.nixpkgs.follows = "nixpkgs";
       url = "github:Mic92/nixbot";
     };
 
