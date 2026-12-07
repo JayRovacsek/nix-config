@@ -9,8 +9,6 @@ let
   # easily to enable much faster evaluation of the configuration at build times.
   distributed-builds = import ./distributed-builds.nix { inherit self pkgs; };
 
-  hydra = import ./hydra.nix { inherit self pkgs; };
-
   tofu = import ./tofu.nix { inherit self pkgs; };
 
   update-packages = import ./update-packages.nix { inherit self pkgs; };
@@ -18,7 +16,6 @@ in
 merge [
   agenix
   distributed-builds
-  hydra
   tofu
   update-packages
 ]

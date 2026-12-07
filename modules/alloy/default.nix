@@ -10,7 +10,6 @@ let
   blocky-enabled = config.services.blocky.enable;
   cadvisor-enabled = config.services.cadvisor.enable;
   clamav-enabled = config.services.clamav.daemon.enable;
-  hydra-enabled = config.services.hydra.enable;
   mysql-enabled = config.services.prometheus.exporters.mysqld.enable;
   nextcloud-enabled = config.services.prometheus.exporters.redis.enable;
   nginx-enabled = config.services.nginx.enable;
@@ -57,30 +56,6 @@ let
           job = "clamd";
         };
         targets = [ "127.0.0.1" ];
-      }
-    ];
-  };
-
-  hydra-prom-config = {
-    job_name = "hydra";
-    metrics_path = "/prometheus";
-    scheme = "http";
-    static_configs = [
-      {
-        labels.host = config.networking.hostName;
-
-        targets = [ "127.0.0.1:${builtins.toString config.services.hydra.port}" ];
-      }
-    ];
-  };
-
-  hydra-notify-prom-config = {
-    job_name = "hydra_notify";
-    scheme = "http";
-    static_configs = [
-      {
-        labels.host = config.networking.hostName;
-        targets = [ "127.0.0.1:${builtins.toString config.services.hydra.port}" ];
       }
     ];
   };
@@ -262,10 +237,6 @@ in
               scrape_configs =
                 (lib.optional blocky-enabled blocky-prom-config)
                 ++ (lib.optional cadvisor-enabled cadvisor-prom-config)
-                ++ (lib.optionals hydra-enabled [
-                  hydra-prom-config
-                  hydra-notify-prom-config
-                ])
                 ++ (lib.optional mysql-enabled mysql-prom-config)
                 ++ (lib.optional nextcloud-enabled nextcloud-prom-config)
                 ++ (lib.optional nginx-enabled nginx-prom-config)
