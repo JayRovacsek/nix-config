@@ -21,7 +21,7 @@
   ...
 }:
 let
-  version = "0.21.0";
+  version = "0.22.2";
 
   # Vendored XRT (with the amdxdna NPU plugin). The 0.21.0 image bundles its
   # own XRT at /opt/xilinx/xrt plus /opt/halogen/npu/xrt.sha256, but this
@@ -36,8 +36,8 @@ let
   # pullImage speaks the registry API via skopeo (no Docker daemon needed).
   image = dockerTools.pullImage {
     imageName = "ghcr.io/peonist-ai/halogen-flash-server";
-    imageDigest = "sha256:382e8296ff68fcd7deda7847a3bf4b55882d31041bec6bfb2dffe4ea9bb90de6";
-    sha256 = "sha256-bcE7ADvU2G/V4TIw5asDVU3zTWYficm9oxVNo9SdqW4=";
+    imageDigest = "sha256:7800397906fde801d5c7ff94ed39f5368250552754d6f8cf2bdafe50e62a3767";
+    sha256 = "sha256-1RNyGiqE3KmCkfGw56ES7O02JIYsLxVUQsVerct9+jc=";
     finalImageName = "halogen-flash-server";
     finalImageTag = version;
   };
@@ -46,7 +46,7 @@ let
     owner = "peonist-ai";
     repo = "halogen-flash-server";
     rev = "v${version}";
-    sha256 = "sha256-Srs/3McSkbuKM+5970e9gWlQTDqVFXSAw4ipspa8ZnQ=";
+    sha256 = "sha256-NEJZnwe85o70vd2UQcWqiCfLFStPkbWw3zlhfIwaKSg=";
   };
 
   # serve_api.py and the bundled tools import the fastapi/starlette/pydantic
@@ -77,7 +77,8 @@ let
   # image hash):
   #
   #   - version + repo hash: newest GitHub tag, hashed with nix-prefetch-url
-  #     --unpack (the fetchzip hash fetchFromGitHub expects).
+  #     --unpack (the fetchzip hash fetchFromGitHub expects) and converted to
+  #     SRI to match the pins in this file.
   #   - image digest + hash: nix-prefetch-docker with the same final name/tag
   #     the derivation uses (they are embedded in the docker-archive and
   #     affect the hash).
@@ -85,6 +86,19 @@ let
   # UPDATE_NIX_VERSION overrides the discovered tag for targeted runs.
   updateScript = writeShellScript "update-halogen-flash-server" ''
     set -euo pipefail
+
+    # writeShellScript injects no runtime inputs, and the runner's PATH (nix-update
+    # via the orchestrator) need not carry these, so pin the tools this script
+    # shells out to: curl/jq for the registry + GitHub API, sed to rewrite the
+    # pins, and coreutils for sort/tail/head/mkdir.
+    export PATH="${
+      lib.makeBinPath [
+        coreutils
+        curl
+        gnused
+        jq
+      ]
+    }:$PATH"
 
     file="packages/other/halogen-flash-server/default.nix"
     if [ ! -f "$file" ]; then
@@ -113,8 +127,11 @@ let
     fi
     echo "halogen-flash-server: $old_version -> $new_version"
 
-    # fetchFromGitHub (fetchzip) hash for the new tag.
+    # fetchFromGitHub (fetchzip) hash for the new tag. nix-prefetch-url prints
+    # base-32 (nix32) on stdout — the store path goes to stderr — but the pins
+    # above are SRI, so convert with the same nix.
     new_repo_sha=$("${nix}/bin/nix-prefetch-url" --unpack "https://github.com/peonist-ai/halogen-flash-server/archive/v''${new_version}.tar.gz" 2>/dev/null)
+    new_repo_sha=$("${nix}/bin/nix" hash convert --hash-algo sha256 --to sri "$new_repo_sha")
 
     # Registry digest + pullImage hash, with the same final name/tag the
     # derivation uses (they are embedded in the docker-archive and affect
@@ -130,6 +147,12 @@ let
     new_digest=$(jq -r .imageDigest <<<"$image_json")
     new_image_sha=$(jq -r .hash <<<"$image_json")
 
+    # Refuse to rewrite the file unless every new pin was computed and is in the
+    # format the expression expects (SRI for the hashes, sha256: for the digest).
+    case "$new_repo_sha" in sha256-*) ;; *) echo "error: repo hash is not SRI: '$new_repo_sha'" >&2; exit 1 ;; esac
+    case "$new_digest" in sha256:*) ;; *) echo "error: image digest is malformed: '$new_digest'" >&2; exit 1 ;; esac
+    case "$new_image_sha" in sha256-*) ;; *) echo "error: image hash is not SRI: '$new_image_sha'" >&2; exit 1 ;; esac
+
     sed -i \
       -e "s/^  version = \"$old_version\";$/  version = \"$new_version\";/" \
       -e "s|$old_repo_sha|$new_repo_sha|" \
@@ -138,7 +161,7 @@ let
       "$file"
   '';
 in
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_: {
   pname = "halogen-flash-server";
   inherit version;
 
@@ -213,9 +236,16 @@ stdenv.mkDerivation (finalAttrs: {
 
     mkdir -p $out/bin $out/libexec $out/opt/halogen/npu $out/share/halogen
 
-    # Engine binaries, vendored from the upstream image.
+    # Engine binaries, vendored from the upstream image. The image is
+    # multi-engine (HALOGEN_IMAGE_ENGINES=flash_next dense27 qwen4a3, set in
+    # the launcher below), so the qwen4a3 engine's own binaries are vendored
+    # too: the entrypoint's engine_for_checkpoint picks flash_serve-$geom /
+    # halogen-tools-$geom from the checkpoint's HGN1 header, and the sed below
+    # rewrites the /usr/local/bin prefix while leaving the -qwen4a3 suffix.
     cp rootfs/usr/local/bin/flash_serve $out/bin/flash_serve
     cp rootfs/usr/local/bin/halogen-tools $out/bin/halogen-tools
+    cp rootfs/usr/local/bin/flash_serve-qwen4a3 $out/bin/flash_serve-qwen4a3
+    cp rootfs/usr/local/bin/halogen-tools-qwen4a3 $out/bin/halogen-tools-qwen4a3
     cp rootfs/usr/local/bin/halogen-npu $out/bin/halogen-npu
     cp rootfs/usr/local/bin/halogen-healthcheck $out/bin/halogen-healthcheck
     chmod +w $out/bin/*
@@ -294,6 +324,7 @@ stdenv.mkDerivation (finalAttrs: {
       --run 'export HALOGEN_MAX_TOKENS_CAP="''${HALOGEN_MAX_TOKENS_CAP:-65536}"' \
       --run 'export HALOGEN_QUEUE_TIMEOUT="''${HALOGEN_QUEUE_TIMEOUT:-3600}"' \
       --run 'export HALOGEN_IMAGE_VERSION="${version}"' \
+      --run 'export HALOGEN_IMAGE_ENGINES="''${HALOGEN_IMAGE_ENGINES:-flash_next qwen4a3}"' \
       --run 'export HALOGEN_IMAGE_MODES="''${HALOGEN_IMAGE_MODES:-all engine api bench sweep convert inspect verify ppl niah}"' \
       --run 'export PYTHONUNBUFFERED="''${PYTHONUNBUFFERED:-1}"' \
       --run 'export HF_HUB_OFFLINE="''${HF_HUB_OFFLINE:-1}"' \

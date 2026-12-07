@@ -1,5 +1,6 @@
 {
   lib,
+  osConfig,
   pkgs,
   self,
   ...
@@ -124,10 +125,15 @@ in
       plugin = [
       ];
 
-      # Only offer models from locally defined providers — GitHub Copilot
-      # (built-in, authenticated via device flow) and Ollama (custom,
-      # defined in home-manager-modules/ollama).
-      # TODO: Make this a bit smarter on how it's built - hardcoded while testing
+      # Auto-compact once the conversation reaches 75% of the context window:
+      # `buffer` is the share kept *free* (default "15%" compacts at 85% full),
+      # so "25%" starts compaction at 75% of limit.context (~393k of 512k).
+      compaction = {
+        auto = true;
+        buffer = "25%";
+      };
+
+      # Always define the local provider so it stays available on every host.
       provider = {
         # Served by services.halogen-flash-server (modules/halogen-flash-server),
         # which publishes the OpenAI-compatible API on hostAddress:hostPort.
@@ -139,12 +145,18 @@ in
             baseURL = "http://127.0.0.1:11435/v1";
           };
           models = {
-            # https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next
+            # https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4
+            # (derived from Qwen/Qwen4-35B-A3B, native 1M context)
             # curl -sS http://localhost:11435/v1/models | jq -r '.data[].id'
-            "halogen-qwen3.8-flash-next" = {
-              name = "halogen-qwen3.8-flash-next";
+            "halogen-qwen4-35b-a3b" = {
+              name = "halogen-qwen4-35b-a3b";
               limit = {
-                context = 262144;
+                # 512k, matching the server's HALOGEN_CTX (see
+                # options/modules/halogen-flash-server). The model's native
+                # context is 1M, but the server is configured for 524,288
+                # (YaRN factor 2); raising this beyond the server's limit
+                # would only produce hard rejections past 262k.
+                context = 524288;
                 output = 65536;
               };
               modalities = {
@@ -158,6 +170,23 @@ in
           };
         };
       };
+
+      # Restrict opencode to only the locally served provider, but only on
+      # missingno (the host that runs services.halogen-flash-server): deny
+      # every provider, then allow halogen-server back. On every other host the
+      # list is empty, so all providers stay available.
+      policies = lib.optionals (osConfig.networking.hostName == "missingno") [
+        {
+          action = "provider.use";
+          resource = "*";
+          effect = "deny";
+        }
+        {
+          action = "provider.use";
+          resource = "halogen-server";
+          effect = "allow";
+        }
+      ];
 
       lsp.nixd = {
         command = [ "${pkgs.nixd}/bin/nixd" ];
