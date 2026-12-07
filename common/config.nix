@@ -155,6 +155,11 @@ _: {
             isReadOnly = false;
             mountPoint = "/dev/dri";
           };
+          nvidia0 = {
+            hostPath = "/dev/nvidia0";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia0";
+          };
           "nvidia-uvm" = {
             hostPath = "/dev/nvidia-uvm";
             isReadOnly = false;
@@ -199,25 +204,25 @@ _: {
       shares = [
         {
           hostPath = "/srv/movies";
-          isReadOnly = true;
+          isReadOnly = false;
           mountPoint = "/srv/movies";
           name = "movies";
         }
         {
           hostPath = "/srv/tv";
-          isReadOnly = true;
+          isReadOnly = false;
           mountPoint = "/srv/tv";
           name = "tv";
         }
         {
           hostPath = "/srv/music";
-          isReadOnly = true;
+          isReadOnly = false;
           mountPoint = "/srv/music";
           name = "music";
         }
         {
           hostPath = "/srv/osts";
-          isReadOnly = true;
+          isReadOnly = false;
           mountPoint = "/srv/osts";
           name = "osts";
         }
