@@ -6,13 +6,16 @@
 
   services.halogen-flash-server = {
     enable = true;
-    enableVision = true;
+    enableVision = false;
     hostAddress = "0.0.0.0";
     # Run the nix-built package directly instead of the upstream OCI image.
     runtime = "package";
     applyRecommendedSystemSettings = true;
-    modelDir = "/srv/halogen-models/thinking";
-    checkpointFile = "qwen38-flash-next-v2.hgn";
+    checkpointFile = "qwen4-35b-a3b-ht4.hgn";
+    modelDir = "/srv/halogen-models/qwen4";
+    modelRepo = "peonist-ai/halogen-qwen4-35b-a3b-ht4";
+    visionFile = "qwen4-35b-a3b-vision.hgn";
+    lookupTableFile = "qwen4-35b-a3b-ht4-ngram.hgn";
     npu = {
       enable = true;
       models = [ "d3-nano" ];
