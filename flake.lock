@@ -407,35 +407,6 @@
         "type": "github"
       }
     },
-    "hydra-badge-api": {
-      "inputs": {
-        "devshell": [
-          "devshell"
-        ],
-        "flake-utils": [
-          "flake-utils"
-        ],
-        "git-hooks": [
-          "git-hooks"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794918269,
-        "narHash": "sha256-bhU60DjsJgdeaFF0uLyAgGx6t5RD9U2AYNzluWhfcBo=",
-        "owner": "JayRovacsek",
-        "repo": "hydra-badge-api",
-        "rev": "8c55b15f360fe8fc71cd96dce12724d825955712",
-        "type": "github"
-      },
-      "original": {
-        "owner": "JayRovacsek",
-        "repo": "hydra-badge-api",
-        "type": "github"
-      }
-    },
     "impermanence": {
       "inputs": {
         "home-manager": [
@@ -1074,7 +1045,6 @@
         "flake-utils": "flake-utils",
         "git-hooks": "git-hooks",
         "home-manager": "home-manager",
-        "hydra-badge-api": "hydra-badge-api",
         "impermanence": "impermanence",
         "ironbar": "ironbar",
         "lanzaboote": "lanzaboote",

@@ -1029,14 +1029,6 @@ _: {
   ];
 
   services = {
-    anubis = {
-      bind-network = "tcp";
-      ipv4 = "192.168.5.8";
-      metrics-bind-network = "tcp";
-      metrics-port = 4445;
-      port = 4444;
-      protocol = "http";
-    };
     authelia = rec {
       address = "tcp://0.0.0.0:${builtins.toString port}/${subdomain}";
       authelia = false;
@@ -1163,14 +1155,6 @@ _: {
       port = 8123;
       protocol = "http";
       subdomain = "home-assistant";
-    };
-    hydra = {
-      authelia = false;
-      badge-port = 8081;
-      ipv4 = "192.168.1.220";
-      port = 3000;
-      protocol = "http";
-      subdomain = "hydra";
     };
     jellyfin = {
       authelia = false;
