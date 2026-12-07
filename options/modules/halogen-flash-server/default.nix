@@ -24,12 +24,6 @@
 let
   cfg = config.services.halogen-flash-server;
 
-  # The engine always reads its lookup table as qwen38-flash-next-ngram.hgn
-  # beside the checkpoint, whatever the checkpoint is called (docs/FLAGS.md);
-  # the name is not a supported flag, so it stays a constant here rather than
-  # an option.
-  lookupTable = "qwen38-flash-next-ngram.hgn";
-
   # The oci runtime mounts modelDir/cacheDir at fixed in-container paths and
   # publishes the API on containerPort (mapped to hostAddress:hostPort); the
   # package runtime runs the binary on the host, so the same values are
@@ -49,6 +43,20 @@ let
   defaultEnvironment = {
     HALOGEN_API_PORT = builtins.toString apiPort;
     HALOGEN_KV_SLOTS = "3"; # conversations generating at once (~115 MB each)
+    # 512k context window. Qwen4-35B-A3B's native context is 1M, but halogen's
+    # docs require static YaRN for any context past 262,144 (the engine default);
+    # factor 2 covers up to 262,144 x 2 = 524,288. YaRN rescales RoPE at every
+    # position (measured perplexity +0.4-0.6% at 1k-32k, ~10% slower speculative
+    # decoding at 8k-30k) — a quality/speed trade for the longer window.
+    HALOGEN_CTX = "524288";
+    HALOGEN_ROPE_YARN = "2";
+    # The KV pool is the memory knob (~29.5 KiB/position). 786,432 positions
+    # (~34 GiB) holds one full-length request (524,288 prompt + 65,536 output =
+    # 589,824) with ~196k spare. A larger pool leaves less host RAM for the
+    # n-gram lookup table's page cache; the docs warn of minutes-long stalls
+    # below ~10 GiB left. HALOGEN_KV_POOL_FIT (default on) lowers it further
+    # if the device budget cannot hold it.
+    HALOGEN_KV_POOL_POSITIONS = "786432";
     HALOGEN_REASONING_EFFORT = "low"; # unset == the template's xhigh
     HALOGEN_MAX_TOKENS_DEFAULT = "32768"; # budget when a request sends none (hard cap 65536)
     HALOGEN_CACHE_DIR = cachePrefix;
@@ -91,7 +99,7 @@ let
   # enableVision is set — text-only hosts must not be blocked by it.
   requiredArtefacts = [
     "${cfg.modelDir}/${cfg.checkpointFile}"
-    "${cfg.modelDir}/${lookupTable}"
+    "${cfg.modelDir}/${cfg.lookupTableFile}"
   ]
   ++ lib.optionals cfg.enableVision [ "${cfg.modelDir}/${cfg.visionFile}" ];
 
@@ -208,6 +216,18 @@ in
       description = ''
         Vision tower file name within modelDir. Served as
         HALOGEN_VISION_TOWER=/models/<name> when enableVision is set.
+      '';
+    };
+
+    lookupTableFile = lib.mkOption {
+      type = lib.types.str;
+      default = "qwen38-flash-next-ngram.hgn";
+      description = ''
+        N-gram lookup table file name within modelDir. The engine reads it
+        beside the checkpoint (docs/FLAGS.md); the name is not a supported
+        flag, so it is validated as a required artefact rather than passed
+        through. Derivatives ship their own table (e.g. Qwen4's
+        qwen4-35b-a3b-ht4-ngram.hgn), so point this at the matching file.
       '';
     };
 
