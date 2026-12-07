@@ -1155,7 +1155,7 @@ _: {
       subdomain = "headscale";
     };
     home-assistant = {
-      authelia = true;
+      authelia = false;
       ipv4 = "192.168.12.2";
       port = 8123;
       protocol = "http";
