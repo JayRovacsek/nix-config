@@ -1,0 +1,49 @@
+name: git-hooks
+
+# Each git-hook defined in `checks.git-hooks` (actionlint, conform, deadnix,
+# nixfmt, prettier, typos, statix-write, trufflehog-verified) is exposed as an
+# individual entry in `githubActions.matrix` and therefore runs as its own
+# isolated job on an x86_64-linux runner. Runs on every push to a non-primary
+# branch (i.e. anything except `main`).
+on:
+  push:
+    branches-ignore:
+      - main
+  workflow_dispatch:
+
+jobs:
+  nix-matrix:
+    name: Generate Nix matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install Determinate Nix
+        uses: DeterminateSystems/nix-installer-action@main
+        with:
+          determinate: true
+      - name: Generate Nix Matrix
+        id: set-matrix
+        run: |
+          set -Eeu
+          matrix="$(nix eval --json '.#githubActions.matrix')"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  git-hooks:
+    name: ${{ matrix.name }}
+    needs: nix-matrix
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.nix-matrix.outputs.matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install Determinate Nix
+        uses: DeterminateSystems/nix-installer-action@main
+        with:
+          determinate: true
+      - name: Build ${{ matrix.name }}
+        run: nix build -L ".#${{ matrix.attr }}"
