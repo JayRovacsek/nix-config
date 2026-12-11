@@ -34,6 +34,9 @@ stdenv.mkDerivation {
     homepage = "https://github.com/Pugmatt/BedrockConnect";
     license = lib.licenses.gpl3Only;
     mainProgram = "bedrock-connect";
-    platforms = lib.platforms.all;
+    # Linux-only: temurin-jre-bin-8 has no aarch64-darwin build and there is
+    # no macOS consumer. Off-Linux the package is also dropped from the flake
+    # (see packages/default.nix `otherSkipNonLinux`).
+    platforms = lib.platforms.linux;
   };
 }
