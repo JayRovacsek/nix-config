@@ -16,6 +16,28 @@
     modelRepo = "peonist-ai/halogen-qwen4-35b-a3b-ht4";
     visionFile = "qwen4-35b-a3b-vision.hgn";
     lookupTableFile = "qwen4-35b-a3b-ht4-ngram.hgn";
+    # Repetition penalty for sampled requests, akin to llama.cpp's
+    # repeat_penalty: the engine's vLLM-style rule scales down every token
+    # already present in the prompt or the reply. Plus a thinking-only
+    # presence penalty (halogen >= 0.22.3, Qwen4-35B-A3B only): the same
+    # anti-repetition pressure applied solely while the model is inside its
+    # thinking block, leaving the final answer and tool calls unpunished —
+    # aimed at long agent sessions that loop in their reasoning. 1.5 is
+    # Qwen's suggested value. Both penalties are sampler-only, so the
+    # Qwen-recommended sampling profile (generation_config.json:
+    # temperature 1.0, top_p 0.95, top_k 20) is set alongside; without a
+    # temperature above 0 neither ever fires. Note this moves every
+    # temperature-less request off the greedy path for all clients of the
+    # server; a request that sends its own sampling fields still wins over
+    # these defaults. A request that sends no presence_penalty of its own
+    # is the only one the thinking penalty applies to.
+    extraEnvironment = {
+      HALOGEN_REPETITION_PENALTY = "1.1";
+      HALOGEN_THINK_PRESENCE_PENALTY = "1.5";
+      HALOGEN_TEMPERATURE = "1.0";
+      HALOGEN_TOP_P = "0.95";
+      HALOGEN_TOP_K = "20";
+    };
     npu = {
       enable = true;
       models = [ "d3-nano" ];
