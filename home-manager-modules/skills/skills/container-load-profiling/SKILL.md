@@ -45,11 +45,11 @@ If the user already gave some of these in their request, use them; otherwise ask
 running anything. The reference environment looks like the examples below, but treat them
 as a template for the question, not as defaults to use silently.
 
-| Source | Example (confirm first) | Auth |
-| --- | --- | --- |
-| Prometheus | `http://<ip>:9092` | none (LAN) — simplest source |
-| Loki | `http://<ip>:3100` | none (LAN) |
-| Grafana | `http://<ip>:3002` | bearer token |
+| Source     | Example (confirm first) | Auth                         |
+| ---------- | ----------------------- | ---------------------------- |
+| Prometheus | `http://<ip>:9092`      | none (LAN) — simplest source |
+| Loki       | `http://<ip>:3100`      | none (LAN)                   |
+| Grafana    | `http://<ip>:3002`      | bearer token                 |
 
 All cadvisor series carry `job="cadvisor"`, `host="<host>"`,
 `instance="127.0.0.1:<cadvisor-port>"`. Limits come from each host's `container` block in
@@ -107,11 +107,11 @@ must use the shell, there is no `curl` or `jq` in PATH; discover curl with
 
 ### Window → step
 
-| Window | step |
-| --- | --- |
-| up to 6 h | 300 s |
-| 6–24 h | 900 s |
-| 1–7 d | 3600 s |
+| Window    | step   |
+| --------- | ------ |
+| up to 6 h | 300 s  |
+| 6–24 h    | 900 s  |
+| 1–7 d     | 3600 s |
 
 Prometheus retains ~30 days, so any window up to that works.
 
@@ -167,21 +167,26 @@ is the chosen endpoint (proxy or direct).
 ```js
 // base + token come from the user (see Connection details above) — never assume them
 const base = "<grafana-base>/api/datasources/proxy/uid/<uid>/api/v1/query";
-const token = "<ask user; runtime only>";           // omit header for direct Prometheus
+const token = "<ask user; runtime only>"; // omit header for direct Prometheus
 const SEL = 'id=~"/machine.slice/container@[^/]+"';
 async function q(query) {
   const headers = { "Content-Type": "application/x-www-form-urlencoded" };
   if (token) headers["Authorization"] = "Bearer " + token;
-  const res = await fetch(base, { method: "POST", headers, body: "query=" + encodeURIComponent(query) });
-  const j = await res.json(); const m = {};
+  const res = await fetch(base, {
+    method: "POST",
+    headers,
+    body: "query=" + encodeURIComponent(query),
+  });
+  const j = await res.json();
+  const m = {};
   for (const r of (j.data && j.data.result) || []) {
     const x = (r.metric.id || "").match(/container@(.+?)\.service/);
     if (x) m[x[1]] = parseFloat(r.value[1]);
   }
   return m;
 }
-const keys = Object.keys(queries);                    // the core map above
-const results = await Promise.allSettled(keys.map(k => q(queries[k])));
+const keys = Object.keys(queries); // the core map above
+const results = await Promise.allSettled(keys.map((k) => q(queries[k])));
 // join into rows keyed by container name; convert bytes→MB (÷1048576), cores = quota/period
 ```
 
@@ -228,7 +233,7 @@ When a guest is at its memory ceiling and the user wants it raised:
    (use Lix; `--no-link` avoids a stray `result` symlink).
 3. Commit **only** that change. `common/config.nix` often carries unrelated edits, so stage
    just the one hunk: generate a standard unified diff with `git -c core.pager=cat diff
-   --no-ext-diff --no-color common/config.nix` (this repo uses an external side-by-side diff
+--no-ext-diff --no-color common/config.nix` (this repo uses an external side-by-side diff
    tool that produces no `@@` hunks — `--no-ext-diff` bypasses it), extract the single hunk,
    then `git apply --cached` it and `git commit -F .tmp/commit-msg.txt`. Follow the
    `git-commit` skill for the message format.

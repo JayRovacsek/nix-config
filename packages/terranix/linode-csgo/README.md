@@ -52,9 +52,10 @@ No outputs.
 ## records
 
 |${resource.linode_instance.linode-csgo.ip_address}|
-|resource       |group      |image                                          |label      |provider|region      |root_pass           |stackscript_data|stackscript_id|tags|type         |
-|---------------|-----------|-----------------------------------------------|-----------|--------|------------|--------------------|----------------|--------------|----|-------------|
-|linode_instance|linode-csgo|${data.linode_stackscript.linode-csgo.images.0}|linode-csgo|linode |ap-southeast|${var.ROOT_PASSWORD}|... |401700 |... |g6-standard-2|
+
+| resource        | group       | image                                           | label       | provider | region       | root_pass            | stackscript_data | stackscript_id | tags | type          |
+| --------------- | ----------- | ----------------------------------------------- | ----------- | -------- | ------------ | -------------------- | ---------------- | -------------- | ---- | ------------- |
+| linode_instance | linode-csgo | ${data.linode_stackscript.linode-csgo.images.0} | linode-csgo | linode   | ap-southeast | ${var.ROOT_PASSWORD} | ...              | 401700         | ...  | g6-standard-2 |
 
 ## stackscript_data
 
