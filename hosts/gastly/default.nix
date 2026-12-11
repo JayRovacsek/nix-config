@@ -72,7 +72,6 @@ in
       kernelModules = [ "dm-snapshot" ];
       luks.devices.crypted = {
         device = "/dev/disk/by-uuid/21c13271-a27f-4106-87bb-2ec4c2a043dc";
-        preLVM = true;
       };
     };
     kernelModules = [ "kvm-intel" ];
