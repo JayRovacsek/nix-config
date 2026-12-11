@@ -21,7 +21,7 @@
   ...
 }:
 let
-  version = "0.22.2";
+  version = "0.22.3";
 
   # Vendored XRT (with the amdxdna NPU plugin). The 0.21.0 image bundles its
   # own XRT at /opt/xilinx/xrt plus /opt/halogen/npu/xrt.sha256, but this
@@ -36,8 +36,8 @@ let
   # pullImage speaks the registry API via skopeo (no Docker daemon needed).
   image = dockerTools.pullImage {
     imageName = "ghcr.io/peonist-ai/halogen-flash-server";
-    imageDigest = "sha256:7800397906fde801d5c7ff94ed39f5368250552754d6f8cf2bdafe50e62a3767";
-    sha256 = "sha256-1RNyGiqE3KmCkfGw56ES7O02JIYsLxVUQsVerct9+jc=";
+    imageDigest = "sha256:ef5f63e9622be3e2a2c710173af2d6915ee7d8e6a466f5ded8e73fbaffcb430f";
+    sha256 = "sha256-O6DTCwUOpRJZUAVU3IZzo1iNlofWDAq2EAqFa15khXE=";
     finalImageName = "halogen-flash-server";
     finalImageTag = version;
   };
@@ -46,7 +46,7 @@ let
     owner = "peonist-ai";
     repo = "halogen-flash-server";
     rev = "v${version}";
-    sha256 = "sha256-NEJZnwe85o70vd2UQcWqiCfLFStPkbWw3zlhfIwaKSg=";
+    sha256 = "sha256-WwjgBcaZA4A8C70u2boFDQa2eyHTYPE1rcJ7ieoS0xU=";
   };
 
   # serve_api.py and the bundled tools import the fastapi/starlette/pydantic
