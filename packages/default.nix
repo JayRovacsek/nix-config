@@ -27,11 +27,11 @@ let
     accumulator: package: recursiveUpdate { ${package} = callPackage ./go/${package} { }; } accumulator
   ) { } go-packages;
 
-  # bedrock-connect embeds its jar via a bare temurin-jre-bin-8 fetchurl,
-  # which publishes no aarch64-darwin build, and no macOS host consumes it.
-  # Dropping it off-Linux stops `flake check` from forcing an evaluation that
-  # throws. It is also invisible to nix-update (`src = null`, jar fetched in a
-  # let-block), so a version bump must be done by hand if ever needed.
+  # bedrock-connect consumes a pinned GitHub release fat jar fetched in a
+  # let-block (`src = null`), which nix-update cannot see, so version bumps
+  # must be done by hand. Its only consumer is the Linux server module; it
+  # stays excluded off-Linux deliberately even though temurin-jre-bin-21 now
+  # offers darwin builds.
   otherSkipNonLinux = lib.optionals (!pkgs.stdenv.hostPlatform.isLinux) [
     "bedrock-connect"
   ];
