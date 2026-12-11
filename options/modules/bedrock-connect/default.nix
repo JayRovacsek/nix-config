@@ -105,6 +105,17 @@ in
       cfg.port
     ];
 
+    # NetherNet-mode clients additionally need TCP reachability on the
+    # configured port alongside UDP (per upstream and GeyserMC-aligned
+    # guidance). Permitting it here only relaxes this host's inbound
+    # firewall — NixOS allows outgoing traffic by default, so any
+    # router/gateway port-forwarding must be arranged externally. Since
+    # openFirewall defaults true, upgrades widen the inbound surface from
+    # UDP-only to UDP+TCP.
+    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [
+      cfg.port
+    ];
+
     systemd.services.bedrock-connect-server = {
       description = "Bedrock Connect Server Service";
       wantedBy = [ "multi-user.target" ];
