@@ -441,6 +441,7 @@
                   "authorizing"
                   "ba"
                   "browseable"
+                  "catalog"
                   "center"
                   "centered"
                   "certifi"
