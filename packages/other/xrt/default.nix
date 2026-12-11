@@ -44,7 +44,6 @@
   gawk,
   libsystemtap,
   wget,
-  cacert,
 }:
 let
   # Python with packages needed by spec_tool.py during the build.

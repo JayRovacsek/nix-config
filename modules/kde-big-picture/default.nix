@@ -40,7 +40,7 @@ let
   '';
 
   plasma-bigscreen = pkgs.kdePackages.plasma-bigscreen.overrideAttrs (
-    final: prev: {
+    _: prev: {
       postPatch = ''
         ${prev.postPatch}
 

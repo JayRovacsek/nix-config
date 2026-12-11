@@ -29,7 +29,7 @@ in
       # no /usr/bin. The compile itself is verified against our tree.
       # overrideAttrs (not override): the upstream package value is a
       # derivation-style value exposing overrideAttrs only.
-      default = (self.inputs.ai-jail.packages.${pkgs.stdenv.hostPlatform.system}.default).overrideAttrs {
+      default = self.inputs.ai-jail.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
         doCheck = false;
       };
       defaultText = lib.literalExpression ''
