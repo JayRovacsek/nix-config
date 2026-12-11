@@ -53,11 +53,21 @@
       # at 32k. The disk prompt cache is format-bound, so this switch
       # orphans existing /cache entries once (cold rebuild afterwards;
       # CACHE_PRUNE_OLD reclaims the disk). Kept incompatible with
-      # HALOGEN_COMPOSABLE_CONTEXT=1, which is not used here. To turn
-      # the freed memory into concurrency instead of headroom, raise
-      # HALOGEN_KV_POOL_POSITIONS towards ~925,184+ (docs' figure for
-      # fitting the old pool's footprint at double the positions).
+      # HALOGEN_COMPOSABLE_CONTEXT=1, which is not used here. The freed
+      # headroom is spent below: the pool is raised for deeper
+      # concurrency.
       HALOGEN_KV8 = "1";
+      # Deeper concurrency: with the 8-bit cache above, 1,179,648
+      # positions (up from 786,432) settles at roughly the memory the
+      # bf16 pool consumed, and admits TWO full-length conversations
+      # (524,288 prompt + 65,536 output = 589,824 positions each) at
+      # once instead of about 1.3. Realistic sessions sit far below
+      # full length, so effective concurrency improves well beyond that.
+      # A multiple of 256 (the pool's rounding unit), so no silent
+      # resize; KV_POOL_FIT still lowers it at startup if the device
+      # budget disagrees, and the startup log reports what it settled
+      # on. Slots stay at 3 — positions bind before slots do.
+      HALOGEN_KV_POOL_POSITIONS = "1179648";
     };
     npu = {
       enable = true;
