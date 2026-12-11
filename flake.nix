@@ -459,6 +459,7 @@
                   "gastly"
                   "Gastly"
                   "hass"
+                  "HSA"
                   "initialize"
                   "initialized"
                   "Iy"
