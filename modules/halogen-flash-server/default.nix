@@ -42,6 +42,22 @@
       HALOGEN_TEMPERATURE = "1.0";
       HALOGEN_TOP_P = "0.95";
       HALOGEN_TOP_K = "20";
+      # 8-bit attention cache (engine >= 0.18.9): nearly halves the KV
+      # pool's memory, so the 786,432-position pool below settles at
+      # ~17 GiB instead of ~34 GiB and the difference goes back to the
+      # host — more page cache for the n-gram lookup table (the module's
+      # stall warning) and general headroom. Trade-offs, measured
+      # upstream: NUMERIC, replies close to but not byte-identical to
+      # bf16 (perplexity -0.3% to +0.5%; fact retrieval unchanged at
+      # 128k/250k), decode ~0.2-0.6% slower short-context and ~1.7-1.9%
+      # at 32k. The disk prompt cache is format-bound, so this switch
+      # orphans existing /cache entries once (cold rebuild afterwards;
+      # CACHE_PRUNE_OLD reclaims the disk). Kept incompatible with
+      # HALOGEN_COMPOSABLE_CONTEXT=1, which is not used here. To turn
+      # the freed memory into concurrency instead of headroom, raise
+      # HALOGEN_KV_POOL_POSITIONS towards ~925,184+ (docs' figure for
+      # fitting the old pool's footprint at double the positions).
+      HALOGEN_KV8 = "1";
     };
     npu = {
       enable = true;
