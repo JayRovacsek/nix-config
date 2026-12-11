@@ -9,7 +9,7 @@ Apply a single predictable layout to any `.nix` configuration file, and prove
 the result is semantically identical by comparing evaluation outputs before
 and after. The layout exists so reviewers can scan any host or module and
 find options in the same place every time; the evaluation gate exists because
-reordering attrsets is safe but reordering *lists* is not, and the difference
+reordering attrsets is safe but reordering _lists_ is not, and the difference
 must never be left to chance.
 
 ## The layout rules
@@ -49,6 +49,7 @@ Additional structural rules:
   The same test applies at every depth: `loader.systemd-boot.enable` stays
   dotted inside `boot` while it is the only `loader.*` entry; two `loader.*`
   entries must be expanded.
+
 - **Drop no-op values.** An assignment that cannot change the evaluated
   config is noise: an empty additive list (`extraModulePackages = [ ];`) is
   identical to omitting it, because Nix merges list option definitions
@@ -64,7 +65,7 @@ Additional structural rules:
 ## What must NOT be reordered
 
 - **List elements.** `environment.systemPackages`, `boot.kernelModules`,
-  `imports` entries, and any other list are *values*; their order can feed
+  `imports` entries, and any other list are _values_; their order can feed
   into derivation hashes (buildEnv paths, kernel module load order). Sort
   attrset **keys**, never list contents, unless the user explicitly asks.
 - **`let` bindings** — leave their order alone unless asked.
@@ -83,9 +84,10 @@ Reordering attrsets must be a no-op for the evaluated system. Prove it:
 
    For files not reachable via `nixosConfigurations` (modules, flake parts),
    fall back to `nix-instantiate --parse <file>` plus whichever eval target
-   consumes them. For *pure data* files (flake parts such as host or service
+   consumes them. For _pure data_ files (flake parts such as host or service
    registries), prefer the JSON round-trip gate below — it compares the whole
    evaluated value, which is strictly stronger than a parse check.
+
 2. **Apply the reordering**, then format: `nixfmt <files>`.
 3. **Re-evaluate** with the same command. The outpath **must be byte-identical**
    to the baseline. If it differs, the change was not a pure reorder — diff
@@ -94,14 +96,14 @@ Reordering attrsets must be a no-op for the evaluated system. Prove it:
    before staging.
 4. Stage or commit only after the outpaths match.
 
-If the user has *also* requested semantic changes (dedupe, module extraction,
-disko migration), capture the baseline *after* those changes land, so the
+If the user has _also_ requested semantic changes (dedupe, module extraction,
+disko migration), capture the baseline _after_ those changes land, so the
 pure-reorder gate stays exact; semantic deltas are then explained separately
 by diffing individual options.
 
 ## Canonicalising pure data files via JSON round-trip
 
-When the file is *pure data* — every value is a string, integer, float,
+When the file is _pure data_ — every value is a string, integer, float,
 boolean, null, list, or attrset, with no functions, paths, or derivations —
 `builtins.toJSON` can do the sorting and provide the validation gate in one
 step. `toJSON` emits attrset keys in ASCII-lexicographic order at every
@@ -128,7 +130,7 @@ target.
    values and the shortcut does not apply — reorder by hand instead.
 
 3. **Regenerate.** `fromJSON` reads JSON into values but never emits Nix
-   *source*, so render the evaluated value back to source with
+   _source_, so render the evaluated value back to source with
    `scripts/render-nix.nix` — a generic pretty-printer that sorts keys and
    preserves list order. Adapt its top-level wrapper to the file's function
    signature (e.g. `_: { ... }`), then `nixfmt`.
@@ -139,7 +141,7 @@ target.
 
 **Caveat — `rec` blocks and interpolated strings bake to literals.**
 Evaluation flattens `rec` attrsets and `${}` interpolations into plain
-values, so the round-trip preserves the *evaluated* data but erases the
+values, so the round-trip preserves the _evaluated_ data but erases the
 dynamic coupling in the source:
 
 ```nix
