@@ -236,7 +236,7 @@ in
 
         ## If set to true the user will be redirected to the
         ## logout endpoint of the OIDC provider after logout
-        ## in Nextcloud. After successfull logout the OIDC
+        ## in Nextcloud. After successful logout the OIDC
         ## provider will redirect back to "oidc_login_logout_url" (MUST be set).
         oidc_login_end_session_redirect = false;
 
