@@ -154,7 +154,7 @@ builtins.seq
                   pkgs.gnugrep
                 ];
               }
-              (''
+              ''
                 set -euo pipefail
                 bundle="$bundleOut"
                 product='${productSource}'
@@ -196,7 +196,7 @@ builtins.seq
 
                 echo "ai-agents materialisation test passed"
                 cat "$bundle/gamma-inline.md" > "$out"
-              '')
+              ''
           )
       )
   )

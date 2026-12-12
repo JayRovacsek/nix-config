@@ -21,7 +21,7 @@ in
   # listener and the ICE side (webrtcPort locks to it by default).
   services.bedrock-connect = {
     enable = true;
-    port = bedrock-connect.port;
+    inherit (bedrock-connect) port;
     servers = [
       {
         name = "Home Server";
