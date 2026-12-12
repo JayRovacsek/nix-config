@@ -72,7 +72,7 @@ pkgs.testers.runNixOSTest {
       # identical stack, but openFirewall=false removes every inbound
       # rule the module contributes, so nothing may reach it cross-node.
       blocked =
-        { ... }:
+        { pkgs, ... }:
         {
           imports = [ ../options/modules/bedrock-connect ];
 
@@ -83,6 +83,8 @@ pkgs.testers.runNixOSTest {
           services.bedrock-connect = bcService // {
             openFirewall = false;
           };
+
+          environment.systemPackages = [ pkgs.iproute2 ];
         };
 
       client =
@@ -140,7 +142,20 @@ pkgs.testers.runNixOSTest {
       )
 
       # --- acceptance: cross-node TCP ----------------------------------
-      server_addr = server.succeed("hostname -I").split()[0]
+      # The tester links nodes over a shared 192.168.1.0/24 segment; the
+      # 10.0.2.x leases are per-VM NAT and NOT routable between machines.
+      # Select the shared-segment address explicitly (fail loudly rather
+      # than probe a black hole if the harness layout ever changes).
+      def pick_shared_addr(machine):
+          out = machine.succeed(
+              "ip -4 -o addr show scope global"
+              + " | grep -F '192.168.1.'"
+              + " | awk '{print $4}' | cut -d/ -f1 | head -n1"
+          ).strip()
+          assert out, "no 192.168.1.x address found on %s" % machine
+          return out
+
+      server_addr = pick_shared_addr(server)
 
       # The HTTP signalling listener answers from another machine (the
       # probe counts any HTTP response class as accepted; transport
@@ -152,21 +167,29 @@ pkgs.testers.runNixOSTest {
 
       # --- transport override: raknet UDP bind --------------------------
       raknet.wait_for_unit("bedrock-connect-server.service")
-      # RakNet binds synchronously before the banner, so by now the UDP
-      # socket for the configured port must exist kernel-side. Check both
-      # families: the JVM may bind a dual-stack IPv6 wildcard, which only
-      # ever shows in /proc/net/udp6.
-      raknet.succeed("cat /proc/net/udp /proc/net/udp6 2>/dev/null | grep -q ':4ABE '")
+      # The unit is Type=simple, so "active" only means the JVM exec'd;
+      # poll the kernel socket table instead of racing startup. Check both
+      # address families: the JVM may bind a dual-stack IPv6 wildcard,
+      # which only ever shows in /proc/net/udp6. 4ABE is 19134.
+      raknet.wait_until_succeeds(
+          "cat /proc/net/udp /proc/net/udp6 2>/dev/null | grep -q ':4ABE '",
+          timeout=dt.timedelta(seconds=120),
+      )
 
       # --- surface minimality (kernel-side, firewall-free) --------------
       # Cross-node "closed port" probes are meaningless under the NixOS
       # firewall (unauthorised traffic drops silently, even on closed
       # ports), so inspect the listener inventory directly: every java
-      # listener must sit on the configured port and no others.
+      # socket, TCP and UDP alike, must sit on the configured port (the
+      # UDP count may legitimately be zero in nethernet mode). The
+      # "|| true" guards keep zero-match greps from poisoning the
+      # errexit-prone pipeline.
       server.succeed(
-          "a=$(ss -ltnpH | grep -c java); "
-          + "b=$(ss -ltnpH 'sport = :19134' | grep -c java); "
-          + "test \"$a\" = \"$b\" && test \"$b\" -ge 1"
+          "at=$(ss -ltnpH | grep -c java || true); "
+          + "bt=$(ss -ltnpH 'sport = :19134' | grep -c java || true); "
+          + "au=$(ss -lunpH | grep -c java || true); "
+          + "bu=$(ss -lunpH 'sport = :19134' | grep -c java || true); "
+          + "test \"$at\" = \"$bt\" && test \"$au\" = \"$bu\" && test \"$bt\" -ge 1"
       )
 
       # Timers and the stdin reader must not destabilise the unit after
@@ -176,7 +199,7 @@ pkgs.testers.runNixOSTest {
 
       # --- negative control: openFirewall=false really gates -----------
       blocked.wait_for_unit("bedrock-connect-server.service")
-      blocked_addr = blocked.succeed("hostname -I").split()[0]
+      blocked_addr = pick_shared_addr(blocked)
       # Same transport, no rules: the probe must observe a silent drop
       # (timeout), proving inbound reachability stems from module-managed
       # firewall state and not ambient allowance.
