@@ -16,10 +16,12 @@ in
     "play.enchanted.gg" = minecraft.ipv4;
   };
 
-  networking.firewall.allowedUDPPorts = [ bedrock-connect.port ];
-
+  # The firewall is owned by the options module via openFirewall; do not
+  # duplicate rules here. The shared inventory port feeds both the bedrock
+  # listener and the ICE side (webrtcPort locks to it by default).
   services.bedrock-connect = {
     enable = true;
+    port = bedrock-connect.port;
     servers = [
       {
         name = "Home Server";
