@@ -1,0 +1,4 @@
+# Sole carve-out: statix's parser cannot handle the interpolated attribute
+# names used in options/terranix/aws.nix, so that one file is ignored.
+# Every other upstream statix rule stays enabled (no disabled list).
+ignore = ["options/terranix/aws.nix"]
