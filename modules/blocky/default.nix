@@ -151,8 +151,7 @@ in
         # if false, queries with unmapped types will be forwarded to the upstream resolver
         filterUnmappedTypes = false;
         mapping = builtins.foldl' (
-          acc: x:
-          acc // (builtins.foldl' (a: y: a // { ${y.fqdn} = y.address; }) { } x.ips)
+          acc: x: acc // (builtins.foldl' (a: y: a // { ${y.fqdn} = y.address; }) { } x.ips)
         ) { } (builtins.attrValues self.common.config.hosts);
       };
 

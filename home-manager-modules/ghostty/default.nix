@@ -11,9 +11,7 @@ let
   enableFishIntegration = config.programs.fish.enable;
   enableZshIntegration = config.programs.zsh.enable;
   installBatSyntax = config.programs.bat.enable;
-  installVimSyntax =
-    with config.programs;
-    (vim.enable || neovim.enable || nixvim.enable);
+  installVimSyntax = with config.programs; (vim.enable || neovim.enable || nixvim.enable);
 
 in
 {

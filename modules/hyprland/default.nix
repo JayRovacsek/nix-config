@@ -6,9 +6,7 @@
   ...
 }:
 let
-  nvidia-present = builtins.any (
-    driver: driver == "nvidia"
-  ) config.services.xserver.videoDrivers;
+  nvidia-present = builtins.any (driver: driver == "nvidia") config.services.xserver.videoDrivers;
 
   # https://wiki.hyprland.org/Nvidia/#how-to-get-hyprland-to-possibly-work-on-nvidia
   packages = lib.optionals nvidia-present (

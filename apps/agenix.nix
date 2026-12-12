@@ -5,8 +5,7 @@ let
   inherit (lib) concatMapStringsSep;
 
   hosts =
-    (builtins.attrNames self.nixosConfigurations)
-    ++ (builtins.attrNames self.darwinConfigurations);
+    (builtins.attrNames self.nixosConfigurations) ++ (builtins.attrNames self.darwinConfigurations);
 
   program = builtins.toString (
     pkgs.writers.writeBash "generate-host-agenix-keys" (

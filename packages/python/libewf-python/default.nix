@@ -7,7 +7,12 @@
   ...
 }:
 let
-  inherit (python3Packages) buildPythonPackage pythonOlder setuptools wheel;
+  inherit (python3Packages)
+    buildPythonPackage
+    pythonOlder
+    setuptools
+    wheel
+    ;
 in
 buildPythonPackage rec {
   pname = "libewf-python";
@@ -21,7 +26,10 @@ buildPythonPackage rec {
 
   nativeBuildInputs = [ pkg-config ];
 
-  build-system = [ setuptools wheel ];
+  build-system = [
+    setuptools
+    wheel
+  ];
 
   buildInputs = [ zlib ];
 

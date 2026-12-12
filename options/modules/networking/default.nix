@@ -8,12 +8,7 @@ let
   defaultValue = "local";
   default =
     if (builtins.hasAttr "domain" config.networking) then
-      (
-        if config.networking.domain != null then
-          config.networking.domain
-        else
-          defaultValue
-      )
+      (if config.networking.domain != null then config.networking.domain else defaultValue)
     else
       defaultValue;
 in

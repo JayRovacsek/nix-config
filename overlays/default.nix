@@ -126,10 +126,7 @@
         result = prev.aggregateModules modules;
         kernel = builtins.head modules;
       in
-      if modules != [ ] && kernel ? target then
-        result // { inherit (kernel) target; }
-      else
-        result;
+      if modules != [ ] && kernel ? target then result // { inherit (kernel) target; } else result;
   };
 
   # Useful for SBCs when they will be missing modules that upstream definitions
@@ -185,8 +182,7 @@
         rev = "fe7c3b28067a00b0715399d811437545edb83e71";
         sha256 = "sha256-KPCts1MimDQYljoPR4obkbfFT8gH66c542CMG9UW7O0=";
       };
-      propagatedBuildInputs =
-        old.propagatedBuildInputs ++ (with prev.python-prev; [ pylint ]);
+      propagatedBuildInputs = old.propagatedBuildInputs ++ (with prev.python-prev; [ pylint ]);
     });
   };
 

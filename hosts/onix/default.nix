@@ -22,8 +22,7 @@ in
 
   boot = {
     kernelPackages = pkgs.linuxPackages_6_18;
-    initrd.allowMissingModules =
-      !config.boot.kernelPackages.kernel.configfile.autoModules;
+    initrd.allowMissingModules = !config.boot.kernelPackages.kernel.configfile.autoModules;
     kernelParams = [
       "net.ifnames=0"
       "console=tty1"

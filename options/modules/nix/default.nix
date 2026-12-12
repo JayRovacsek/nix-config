@@ -53,9 +53,7 @@ in
     # These need to exclude disabled values hence the filter
     nix.nixPath = mkIf sources-defined (
       lib.mkForce (
-        builtins.map (c: "${c.name}=/etc/nix/inputs/${c.name}") (
-          builtins.filter (c: c.enable) cfg.sources
-        )
+        builtins.map (c: "${c.name}=/etc/nix/inputs/${c.name}") (builtins.filter (c: c.enable) cfg.sources)
       )
     );
   };

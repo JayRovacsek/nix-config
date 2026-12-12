@@ -12,8 +12,7 @@ let
   public-repositories-resources = generate-public-repositories public-repositories;
   private-repositories-resources = generate-private-repositories private-repositories;
 
-  github_repository =
-    public-repositories-resources // private-repositories-resources;
+  github_repository = public-repositories-resources // private-repositories-resources;
 
   name = "github";
 

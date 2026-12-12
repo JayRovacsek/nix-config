@@ -70,15 +70,13 @@ let
               application-id = "codium.desktop";
             };
 
-            "org/gnome/desktop/notifications/application/com-github-iwalton3-jellyfin-media-player" =
-              {
-                application-id = "com.github.iwalton3.jellyfin-media-player.desktop";
-              };
+            "org/gnome/desktop/notifications/application/com-github-iwalton3-jellyfin-media-player" = {
+              application-id = "com.github.iwalton3.jellyfin-media-player.desktop";
+            };
 
-            "org/gnome/desktop/notifications/application/com-nextcloud-desktopclient-nextcloud" =
-              {
-                application-id = "com.nextcloud.desktopclient.nextcloud.desktop";
-              };
+            "org/gnome/desktop/notifications/application/com-nextcloud-desktopclient-nextcloud" = {
+              application-id = "com.nextcloud.desktopclient.nextcloud.desktop";
+            };
 
             "org/gnome/desktop/notifications/application/discord" = {
               application-id = "discord.desktop";
@@ -116,10 +114,9 @@ let
               application-id = "org.gnome.eog.desktop";
             };
 
-            "org/gnome/desktop/notifications/application/org-gnome-evolution-alarm-notify" =
-              {
-                application-id = "org.gnome.Evolution-alarm-notify.desktop";
-              };
+            "org/gnome/desktop/notifications/application/org-gnome-evolution-alarm-notify" = {
+              application-id = "org.gnome.Evolution-alarm-notify.desktop";
+            };
 
             "org/gnome/desktop/notifications/application/org-gnome-fileroller" = {
               application-id = "org.gnome.FileRoller.desktop";
