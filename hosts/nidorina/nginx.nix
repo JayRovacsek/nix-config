@@ -13,7 +13,6 @@ let
     firefox-syncserver
     grafana
     harmonia
-    home-assistant
     jellyfin
     lidarr
     nextcloud
@@ -95,25 +94,6 @@ let
     };
   };
 
-  home-assistant-vhost = generate-vhosts {
-    inherit config;
-    inherit (home-assistant) subdomain;
-    overrides =
-      let
-        proxyPass = "${home-assistant.protocol}://${home-assistant.ipv4}:${builtins.toString home-assistant.port}";
-      in
-      {
-        locations = {
-          "/" = { inherit proxyPass; };
-          "~ ^/(api|local|media)/" = {
-            extraConfig = "";
-            inherit proxyPass;
-            proxyWebsockets = true;
-          };
-        };
-      };
-  };
-
   jellyfin-vhost = generate-vhosts {
     inherit config;
     inherit (jellyfin) subdomain;
@@ -142,8 +122,7 @@ let
     inherit (seerr) port subdomain;
     overrides = {
       enableAuthelia = false;
-      locations."/".proxyPass =
-        "${seerr.protocol}://${seerr.ipv4}:${builtins.toString seerr.port}";
+      locations."/".proxyPass = "${seerr.protocol}://${seerr.ipv4}:${builtins.toString seerr.port}";
     };
   };
 
@@ -326,7 +305,6 @@ in
       firefox-syncserver-vhost
       grafana-vhost
       harmonia-vhost
-      home-assistant-vhost
       jellyfin-vhost
       jellyseerr-vhost
       lidarr-vhost
