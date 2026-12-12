@@ -45,6 +45,22 @@ let
       );
     in
     if matching == [ ] then "nethernet" else cfg.environment.${builtins.head matching};
+
+  # Environment keys the unit synthesises from the dedicated options; an
+  # overlay rewriting them desyncs the listener from the firewall. The
+  # failure direction is restriction (unlisted listeners get dropped,
+  # never opened), but the configuration is still wrong, so ban them.
+  reservedEnvOffenders =
+    let
+      reserved = [
+        "bc_port"
+        "bc_webrtc_port"
+        "bc_custom_servers"
+      ];
+    in
+    builtins.filter (name: builtins.elem (lib.toLower name) reserved) (
+      builtins.attrNames cfg.environment
+    );
 in
 {
   options.services.bedrock-connect = {
@@ -86,7 +102,8 @@ in
     environment = lib.mkOption {
       description = ''
         Per-key overlay applied on top of the module-managed BedrockConnect
-        baseline environment.
+        baseline environment. Overlay entries replace individual baseline
+        keys; they can never remove one.
       '';
       type = with lib.types; attrsOf str;
       default = { };
@@ -121,9 +138,10 @@ in
 
     openFirewall = lib.mkOption {
       description = ''
-        Whether to open `port` (and thus webrtcPort) in the firewall for
-        incoming UDP and TCP. NetherNet clients need both protocols;
-        outbound rules are unaffected.
+        Whether the firewall admits inbound traffic for the service: TCP
+        on `port` (NetherNet HTTP signalling) plus UDP on `port` and, when
+        it differs, on `webrtcPort` (ICE / RakNet). Outbound rules are
+        unaffected either way.
       '';
       type = lib.types.bool;
       default = true;
@@ -151,6 +169,15 @@ in
           net_mode "both" when the RakNet UDP port and the NetherNet ICE
           UDP port collide (port ${toString cfg.port}); set webrtcPort to a
           distinct value to run both transports.
+        '';
+      }
+      {
+        assertion = reservedEnvOffenders == [ ];
+        message = ''
+          services.bedrock-connect.environment sets reserved key(s)
+          ${lib.concatStringsSep ", " reservedEnvOffenders}; drive these
+          through the dedicated port/webrtcPort/servers options instead so
+          the unit environment, listener and firewall stay in lockstep.
         '';
       }
     ];
