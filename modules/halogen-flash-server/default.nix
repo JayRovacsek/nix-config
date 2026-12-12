@@ -23,10 +23,11 @@
     # anti-repetition pressure applied solely while the model is inside its
     # thinking block, leaving the final answer and tool calls unpunished —
     # aimed at long agent sessions that loop in their reasoning. Qwen
-    # suggests 1.5, but at that strength the documented side effect
-    # (stray Chinese text in replies) hit most sessions; 1.0 still
-    # showed it, so the penalty is dialled down to 0.75. If the side
-    # effect persists, remove this flag entirely — the whole-reply
+    # suggested 1.5, but at that strength the documented side effect
+    # (stray nonsense characters in replies) hit most sessions; it
+    # persisted through 1.0 and 0.75, so the penalty is dialled down
+    # to 0.5. If
+    # it still shows, remove this flag entirely — the whole-reply
     # repetition penalty above is a different mechanism and is not
     # implicated. Both penalties are sampler-only, so the
     # Qwen-recommended sampling profile (generation_config.json:
@@ -38,7 +39,7 @@
     # is the only one the thinking penalty applies to.
     extraEnvironment = {
       HALOGEN_REPETITION_PENALTY = "1.1";
-      HALOGEN_THINK_PRESENCE_PENALTY = "0.75";
+      HALOGEN_THINK_PRESENCE_PENALTY = "0.5";
       HALOGEN_TEMPERATURE = "1.0";
       HALOGEN_TOP_P = "0.95";
       HALOGEN_TOP_K = "20";
