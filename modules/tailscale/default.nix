@@ -6,9 +6,7 @@ let
 in
 {
   age.secrets.tailnet-preauth = {
-    mode = lib.mkIf preauth-key-defined (
-      if headscale-present then lib.mkForce "0440" else "0400"
-    );
+    mode = lib.mkIf preauth-key-defined (if headscale-present then lib.mkForce "0440" else "0400");
     group = lib.mkIf preauth-key-defined (
       if headscale-present then config.services.headscale.group else "0"
     );

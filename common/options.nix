@@ -38,9 +38,9 @@ builtins.mapAttrs (
     all-modules = {
       imports = builtins.map (v: ../options/modules/${v}) (
         builtins.attrNames (
-          filterAttrs (
-            n: v: v == "directory" && (isSystemAppropriate isLinux isDarwin n)
-          ) (builtins.readDir ../options/modules)
+          filterAttrs (n: v: v == "directory" && (isSystemAppropriate isLinux isDarwin n)) (
+            builtins.readDir ../options/modules
+          )
         )
       );
     };
@@ -48,9 +48,9 @@ builtins.mapAttrs (
     all-home-manager-modules = {
       imports = builtins.map (v: ../options/home-manager-modules/${v}) (
         builtins.attrNames (
-          filterAttrs (
-            n: v: v == "directory" && (isSystemAppropriate isLinux isDarwin n)
-          ) (builtins.readDir ../options/home-manager-modules)
+          filterAttrs (n: v: v == "directory" && (isSystemAppropriate isLinux isDarwin n)) (
+            builtins.readDir ../options/home-manager-modules
+          )
         )
       );
     };

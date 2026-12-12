@@ -9,13 +9,9 @@ let
 
   # Check if hyprland property exists on host programs, if it doesnt
   # don't attempt to check if enabled otherwise we'd error
-  is-hyprland =
-    builtins.hasAttr "hyprland" osConfig.programs
-    && osConfig.programs.hyprland.enable;
+  is-hyprland = builtins.hasAttr "hyprland" osConfig.programs && osConfig.programs.hyprland.enable;
 
-  nvidia-present = builtins.any (
-    driver: driver == "nvidia"
-  ) osConfig.services.xserver.videoDrivers;
+  nvidia-present = builtins.any (driver: driver == "nvidia") osConfig.services.xserver.videoDrivers;
 
   # Create a overridden derivation of discord that cuts the garbage out
   discord = pkgs.discord.override {
@@ -42,9 +38,7 @@ let
 
   # If we're on hyprland (and can assume wayland) or aarch64-linux, use the
   # webcord-vencord package otherwise use discord override
-  packages =
-    (lib.optional use-webcord webcord-vencord)
-    ++ (lib.optional use-discord discord);
+  packages = (lib.optional use-webcord webcord-vencord) ++ (lib.optional use-discord discord);
 
 in
 {

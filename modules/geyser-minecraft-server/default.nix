@@ -37,12 +37,8 @@ let
     )}
   '';
 
-  floodgate-config = pkgs.writers.writeYAML "config.yml" (
-    import ./floodgate-config.nix
-  );
-  geyser-config = pkgs.writers.writeYAML "config.yml" (
-    import ./geyser-config.nix { inherit self; }
-  );
+  floodgate-config = pkgs.writers.writeYAML "config.yml" (import ./floodgate-config.nix);
+  geyser-config = pkgs.writers.writeYAML "config.yml" (import ./geyser-config.nix { inherit self; });
 in
 {
   imports = [

@@ -16,7 +16,5 @@ in
 {
   home.packages =
     with pkgs;
-    [ lutris ]
-    ++ (lib.optional use-wayland wine-wayland)
-    ++ (lib.optional (!use-wayland) wine);
+    [ lutris ] ++ (lib.optional use-wayland wine-wayland) ++ (lib.optional (!use-wayland) wine);
 }

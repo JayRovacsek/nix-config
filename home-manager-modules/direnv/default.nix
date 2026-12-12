@@ -17,8 +17,7 @@
   };
 
   programs.direnv-instant = {
-    enable =
-      !(pkgs.stdenv.hostPlatform.isAarch64 && pkgs.stdenv.hostPlatform.isLinux);
+    enable = !(pkgs.stdenv.hostPlatform.isAarch64 && pkgs.stdenv.hostPlatform.isLinux);
     settings.use_cache = true;
   };
 }

@@ -24,8 +24,7 @@ with lib;
         inherit (cfg) maxJobs supportedFeatures;
 
         systems = lib.unique (
-          [ "${stdenv.hostPlatform.uname.processor}-linux" ]
-          ++ builder-config.boot.binfmt.emulatedSystems
+          [ "${stdenv.hostPlatform.uname.processor}-linux" ] ++ builder-config.boot.binfmt.emulatedSystems
         );
       }
     ];

@@ -4,14 +4,11 @@ let
 
   has-microvm = builtins.hasAttr "microvm";
 
-  is-microvm-host =
-    config: (has-microvm config) && builtins.hasAttr "vms" config.microvm;
+  is-microvm-host = config: (has-microvm config) && builtins.hasAttr "vms" config.microvm;
 
-  is-microvm-guest =
-    config: (has-microvm config) && builtins.hasAttr "hypervisor" config.microvm;
+  is-microvm-guest = config: (has-microvm config) && builtins.hasAttr "hypervisor" config.microvm;
 
-  is-recursive-microvm =
-    config: (is-microvm-host config) && (is-microvm-guest config);
+  is-recursive-microvm = config: (is-microvm-host config) && (is-microvm-guest config);
 
   bridge-networks =
     config:
