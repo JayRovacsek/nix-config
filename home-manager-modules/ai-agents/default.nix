@@ -132,16 +132,19 @@ in
 {
   # Imported by several agent modules; a stable key stops the module system
   # loading it once per importer.
-  key = "home-manager-modules/agents";
+  key = "home-manager-modules/ai-agents";
 
-  imports = [ ../../options/home-manager-modules/agents ];
+  imports = [ ../../options/home-manager-modules/ai-agents ];
 
-  programs.agents = {
+  programs.ai-agents = {
     enable = true;
 
     # Agents are assembled above from local Nix paths plus the curated
-    # artefacts listed in this file, and distributed to each assistant through
-    # its `enableAgentIntegration` option.
+    # artefacts listed in this file, then materialised with canonical front
+    # matter and distributed to each assistant through its
+    # `enableAgentIntegration` option. Store path strings built by
+    # interpolating the packages above carry dependency context, so the
+    # materialisation build always has the hosted artefacts available.
     inherit agents;
   };
 }
