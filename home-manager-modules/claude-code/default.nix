@@ -3,7 +3,7 @@
   imports = with self.homeManagerModules; [
     agent-context
     agent-permissions
-    agents
+    ai-agents
     skills
   ];
 
