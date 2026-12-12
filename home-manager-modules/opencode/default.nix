@@ -100,7 +100,7 @@ in
   imports = with self.homeManagerModules; [
     agent-context
     agent-permissions
-    agents
+    ai-agents
     mcp
     skills
   ];
@@ -114,7 +114,7 @@ in
 
     # MCP servers, skills, agents, context and permissions are declared
     # centrally in
-    # home-manager-modules/{mcp,skills,agents,agent-context,agent-permissions}.
+    # home-manager-modules/{mcp,skills,ai-agents,agent-context,agent-permissions}.
     enableAgentIntegration = true;
     enableContextIntegration = true;
     enableMcpIntegration = true;
