@@ -117,11 +117,9 @@ with lib;
       mode = "640";
     };
 
-    systemd.services.sonarr.preStart =
-      lib.optionalString (cfg.api-key-file != null)
-        ''
-          ${pkgs.coreutils}/bin/cat /etc/sonarr/config.xml | ${pkgs.gnused}/bin/sed "s/deadb33fdeadb33fdeadb33fdeadb33f/$(${pkgs.coreutils}/bin/cat ${cfg.api-key-file})/g" > ${config.services.sonarr.dataDir}/config.xml
-        '';
+    systemd.services.sonarr.preStart = lib.optionalString (cfg.api-key-file != null) ''
+      ${pkgs.coreutils}/bin/cat /etc/sonarr/config.xml | ${pkgs.gnused}/bin/sed "s/deadb33fdeadb33fdeadb33fdeadb33f/$(${pkgs.coreutils}/bin/cat ${cfg.api-key-file})/g" > ${config.services.sonarr.dataDir}/config.xml
+    '';
 
     # Add some smarts behind if we open any, some or all of the
     # config ports.
@@ -129,8 +127,7 @@ with lib;
     # option as 8989
     networking.firewall = {
       allowedTCPPorts =
-        (lib.optional cfg.openPort cfg.ports.http)
-        ++ (lib.optional cfg.openSslPort cfg.ports.https);
+        (lib.optional cfg.openPort cfg.ports.http) ++ (lib.optional cfg.openSslPort cfg.ports.https);
 
       allowedUDPPorts = lib.optional cfg.openSyslogPort cfg.ports.syslog;
     };

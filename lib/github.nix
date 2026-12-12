@@ -26,8 +26,7 @@ let
           "overrides"
         ]);
     };
-  generate-public-repository =
-    repository: generate-repository repository public-repository-settings;
+  generate-public-repository = repository: generate-repository repository public-repository-settings;
 
   generate-private-repository =
     repository: generate-repository repository private-repository-settings;
@@ -58,8 +57,7 @@ in
     ;
 
   generate-default-branch-rules = builtins.foldl' (
-    accumulator: repository:
-    (generate-default-branch-rule repository) // accumulator
+    accumulator: repository: (generate-default-branch-rule repository) // accumulator
   ) { };
 
   generate-public-repositories = builtins.foldl' (

@@ -7,8 +7,7 @@ let
   };
 
   generate-prod-access-rules =
-    domains: service-name:
-    builtins.map (domain: generate-prod-access-rule domain service-name) domains;
+    domains: service-name: builtins.map (domain: generate-prod-access-rule domain service-name) domains;
 
   generate-test-access-rule = domain: service-name: {
     domain = "${service-name}.test.${domain}";
@@ -17,8 +16,7 @@ let
   };
 
   generate-test-access-rules =
-    domains: service-name:
-    builtins.map (domain: generate-test-access-rule domain service-name) domains;
+    domains: service-name: builtins.map (domain: generate-test-access-rule domain service-name) domains;
 
   generate-access-rules = domains: service-name: {
     production.settings.access_control.rules = builtins.map (

@@ -9,11 +9,7 @@ let
   # TODO: add other WM configurations where I might use them and greetd.
   # If utilised without hyprland the syntax of the default session will be
   # invalid
-  cmd =
-    if hyperland-present then
-      "${config.programs.hyprland.package}/bin/start-hyprland"
-    else
-      "";
+  cmd = if hyperland-present then "${config.programs.hyprland.package}/bin/start-hyprland" else "";
 
   command = lib.concatStringsSep " " [
     "${pkgs.tuigreet}/bin/tuigreet"

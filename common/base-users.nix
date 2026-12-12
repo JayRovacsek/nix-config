@@ -10,9 +10,7 @@ let
 
   # Given above list of regular files, create an array of the
   # user configs loaded as set values.
-  userConfigs = attrValues (
-    mapAttrs (name: _: import "${path}/${name}") userFiles
-  );
+  userConfigs = attrValues (mapAttrs (name: _: import "${path}/${name}") userFiles);
 
   # Fold set values by the username as the key and set as
   # the value, enabling us to expose this as a top-level

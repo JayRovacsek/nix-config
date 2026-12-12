@@ -12,8 +12,7 @@ let
   generate-domains =
     { config, subdomain }:
     builtins.map (
-      domain:
-      "${subdomain}.${optionalString config.services.nginx.test.enable "test."}${domain}"
+      domain: "${subdomain}.${optionalString config.services.nginx.test.enable "test."}${domain}"
     ) config.services.nginx.domains;
 
   generate-vhosts =

@@ -33,11 +33,9 @@
         locale = "en_AU.UTF-8";
         timezone = "Australia/Sydney";
       };
-      "calamares/modules/packages.conf".source =
-        pkgs.writers.writeYAML "packages.conf"
-          {
-            default = "cinnamon";
-          };
+      "calamares/modules/packages.conf".source = pkgs.writers.writeYAML "packages.conf" {
+        default = "cinnamon";
+      };
       "calamares/modules/unfree.conf".source = pkgs.writers.writeYAML "unfree.conf" {
         packageChoice = "unfree";
       };

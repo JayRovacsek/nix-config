@@ -31,9 +31,7 @@ let
   system-packages-has =
     package:
     package-has osConfig package (
-      builtins.any (
-        p: package == (p.pname or p.name or "")
-      ) osConfig.environment.systemPackages
+      builtins.any (p: package == (p.pname or p.name or "")) osConfig.environment.systemPackages
     );
 
   # The final boss of curries

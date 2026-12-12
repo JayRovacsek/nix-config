@@ -42,21 +42,19 @@ in
         background-color = "#${base00}";
       };
 
-      ".floating-notifications.background .notification-row .notification-background" =
-        {
-          box-shadow = "0 0 8px 0 rgba(0, 0, 0, 0.8), inset 0 0 0 1px #${base03}";
-          border-radius = "12.6px";
-          margin = "18px";
-          background-color = "#${base00}";
-          color = "#${base03}";
-          padding = 0;
-        };
+      ".floating-notifications.background .notification-row .notification-background" = {
+        box-shadow = "0 0 8px 0 rgba(0, 0, 0, 0.8), inset 0 0 0 1px #${base03}";
+        border-radius = "12.6px";
+        margin = "18px";
+        background-color = "#${base00}";
+        color = "#${base03}";
+        padding = 0;
+      };
 
-      ".floating-notifications.background .notification-row .notification-background .notification" =
-        {
-          padding = "7px";
-          border-radius = "12.6px";
-        };
+      ".floating-notifications.background .notification-row .notification-background .notification" = {
+        padding = "7px";
+        border-radius = "12.6px";
+      };
 
       ".floating-notifications.background .notification-row .notification-background .notification.critical" =
         {
@@ -112,14 +110,13 @@ in
 
         };
 
-      ".floating-notifications.background .notification-row .notification-background .close-button" =
-        {
-          margin = "7px";
-          padding = "2px";
-          border-radius = "6.3px";
-          color = "#${base00}";
-          background-color = "#${base09}";
-        };
+      ".floating-notifications.background .notification-row .notification-background .close-button" = {
+        margin = "7px";
+        padding = "2px";
+        border-radius = "6.3px";
+        color = "#${base00}";
+        background-color = "#${base09}";
+      };
 
       ".floating-notifications.background .notification-row .notification-background .close-button:hover" =
         {
@@ -180,15 +177,13 @@ in
         border-radius = "7px";
       };
 
-      ".control-center .notification-row .notification-background .notification.critical" =
-        {
-          box-shadow = "inset 0 0 7px 0 #${base09}";
-        };
+      ".control-center .notification-row .notification-background .notification.critical" = {
+        box-shadow = "inset 0 0 7px 0 #${base09}";
+      };
 
-      ".control-center .notification-row .notification-background .notification .notification-content" =
-        {
-          margin = "7px";
-        };
+      ".control-center .notification-row .notification-background .notification .notification-content" = {
+        margin = "7px";
+      };
 
       ".control-center .notification-row .notification-background .notification .notification-content .summary" =
         {
@@ -205,10 +200,9 @@ in
           color = "#${base03}";
         };
 
-      ".control-center .notification-row .notification-background .notification > *:last-child > *" =
-        {
-          min-height = "3.4em";
-        };
+      ".control-center .notification-row .notification-background .notification > *:last-child > *" = {
+        min-height = "3.4em";
+      };
 
       ".control-center .notification-row .notification-background .notification > *:last-child > * .notification-action" =
         {
@@ -245,17 +239,15 @@ in
         border-radius = "6.3px";
       };
 
-      ".control-center .notification-row .notification-background .close-button:hover" =
-        {
-          background-color = "#${base09}";
-          color = "#${base00}";
-        };
+      ".control-center .notification-row .notification-background .close-button:hover" = {
+        background-color = "#${base09}";
+        color = "#${base00}";
+      };
 
-      ".control-center .notification-row .notification-background .close-button:active" =
-        {
-          background-color = "#${base09}";
-          color = "#${base00}";
-        };
+      ".control-center .notification-row .notification-background .close-button:active" = {
+        background-color = "#${base09}";
+        color = "#${base00}";
+      };
 
       ".control-center .notification-row .notification-background:hover" = {
         background-color = "#${base06}";
@@ -339,10 +331,9 @@ in
         color = "#${base09}";
       };
 
-      ".power-buttons button:hover, .powermode-buttons button:hover, .screenshot-buttons button:hover" =
-        {
-          background = "#${base04}";
-        };
+      ".power-buttons button:hover, .powermode-buttons button:hover, .screenshot-buttons button:hover" = {
+        background = "#${base04}";
+      };
 
       ".control-center .widget-label > label" = {
         color = "#${base03}";

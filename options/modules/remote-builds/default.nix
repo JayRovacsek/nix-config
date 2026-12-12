@@ -41,14 +41,10 @@ let
   fast-configs = builtins.filter (machine: machine.speedFactor > 1) build-configs;
 
   not-self = builtins.filter (
-    machine:
-    machine.hostName
-    != "${config.networking.hostName}.${config.networking.localDomain}"
+    machine: machine.hostName != "${config.networking.hostName}.${config.networking.localDomain}"
   ) fast-configs;
 
-  key-merged-configs = builtins.map (
-    machine: machine // { inherit (cfg) sshKey; }
-  ) not-self;
+  key-merged-configs = builtins.map (machine: machine // { inherit (cfg) sshKey; }) not-self;
 in
 {
   options.remoteBuilds = {

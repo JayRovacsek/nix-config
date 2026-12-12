@@ -83,6 +83,5 @@
 
   system.stateVersion = "24.05";
 
-  users.users.root.openssh.authorizedKeys.keys =
-    self.common.config.services.openssh.public-keys;
+  users.users.root.openssh.authorizedKeys.keys = self.common.config.services.openssh.public-keys;
 }

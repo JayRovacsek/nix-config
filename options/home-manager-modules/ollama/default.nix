@@ -42,12 +42,39 @@ let
     OLLAMA_NO_CLOUD = "1";
   };
 
-  darwin-configuration =
-    lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isDarwin)
-      {
-        home.packages = [ cfg.package ];
-        launchd.agents = {
-          ollama-serve = {
+  darwin-configuration = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isDarwin) {
+    home.packages = [ cfg.package ];
+    launchd.agents = {
+      ollama-serve = {
+        inherit (cfg) enable;
+
+        config = {
+          inherit EnvironmentVariables;
+
+          AbandonProcessGroup = true;
+          ExitTimeOut = 0;
+          KeepAlive = {
+            Crashed = true;
+            SuccessfulExit = false;
+          };
+          Label = "local.ollama-serve";
+          ProcessType = "Background";
+          ProgramArguments = [
+            "${cfg.package}/bin/ollama"
+            "serve"
+          ];
+          RunAtLoad = true;
+          StandardOutPath = cfg.logFile;
+          StandardErrorPath = cfg.logFile;
+        };
+      };
+    }
+    // builtins.foldl' (
+      acc: model:
+      (
+        acc
+        // {
+          "ollama-run-${model.name}" = {
             inherit (cfg) enable;
 
             config = {
@@ -55,15 +82,13 @@ let
 
               AbandonProcessGroup = true;
               ExitTimeOut = 0;
-              KeepAlive = {
-                Crashed = true;
-                SuccessfulExit = false;
-              };
-              Label = "local.ollama-serve";
+              KeepAlive.OtherJobEnabled."local.ollama-serve" = true;
+              Label = "ollama-run-${model.name}";
               ProcessType = "Background";
               ProgramArguments = [
                 "${cfg.package}/bin/ollama"
-                "serve"
+                "run"
+                model.model
               ];
               RunAtLoad = true;
               StandardOutPath = cfg.logFile;
@@ -71,90 +96,61 @@ let
             };
           };
         }
-        // builtins.foldl' (
-          acc: model:
-          (
-            acc
-            // {
-              "ollama-run-${model.name}" = {
-                inherit (cfg) enable;
+      )
+    ) { } cfg.models;
+  };
 
-                config = {
-                  inherit EnvironmentVariables;
+  linux-configuration = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
+    home.packages = [ cfg.package ];
+    systemd.user.services = {
+      ollama-serve = {
+        Install.WantedBy = [ "graphical-session.target" ];
 
-                  AbandonProcessGroup = true;
-                  ExitTimeOut = 0;
-                  KeepAlive.OtherJobEnabled."local.ollama-serve" = true;
-                  Label = "ollama-run-${model.name}";
-                  ProcessType = "Background";
-                  ProgramArguments = [
-                    "${cfg.package}/bin/ollama"
-                    "run"
-                    model.model
-                  ];
-                  RunAtLoad = true;
-                  StandardOutPath = cfg.logFile;
-                  StandardErrorPath = cfg.logFile;
-                };
-              };
-            }
-          )
-        ) { } cfg.models;
+        Service = {
+          ExecStart = "${lib.getExe cfg.package} serve";
+        };
+
+        Unit = {
+          After = [ "graphical-session-pre.target" ];
+          Description = "Ollama Serve";
+          PartOf = [ "graphical-session.target" ];
+        };
       };
-
-  linux-configuration =
-    lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux)
-      {
-        home.packages = [ cfg.package ];
-        systemd.user.services = {
-          ollama-serve = {
+    }
+    // builtins.foldl' (
+      acc: model:
+      (
+        acc
+        // {
+          "ollama-pull-${model.name}" = {
             Install.WantedBy = [ "graphical-session.target" ];
 
             Service = {
-              ExecStart = "${lib.getExe cfg.package} serve";
+              ExecStart = "${lib.getExe cfg.package} pull ${model.name}";
             };
 
             Unit = {
-              After = [ "graphical-session-pre.target" ];
-              Description = "Ollama Serve";
-              PartOf = [ "graphical-session.target" ];
+              After = [ "ollama-serve.service" ];
+              Description = "Ollama Pull ${model.name}";
+            };
+          };
+
+          "ollama-run-${model.name}" = {
+            Install.WantedBy = [ "graphical-session.target" ];
+
+            Service = {
+              ExecStart = "${lib.getExe cfg.package} run ${model.name}";
+            };
+
+            Unit = {
+              After = [ "ollama-pull-${model.name}.service" ];
+              Description = "Ollama Run ${model.name}";
             };
           };
         }
-        // builtins.foldl' (
-          acc: model:
-          (
-            acc
-            // {
-              "ollama-pull-${model.name}" = {
-                Install.WantedBy = [ "graphical-session.target" ];
-
-                Service = {
-                  ExecStart = "${lib.getExe cfg.package} pull ${model.name}";
-                };
-
-                Unit = {
-                  After = [ "ollama-serve.service" ];
-                  Description = "Ollama Pull ${model.name}";
-                };
-              };
-
-              "ollama-run-${model.name}" = {
-                Install.WantedBy = [ "graphical-session.target" ];
-
-                Service = {
-                  ExecStart = "${lib.getExe cfg.package} run ${model.name}";
-                };
-
-                Unit = {
-                  After = [ "ollama-pull-${model.name}.service" ];
-                  Description = "Ollama Run ${model.name}";
-                };
-              };
-            }
-          )
-        ) { } cfg.models;
-      };
+      )
+    ) { } cfg.models;
+  };
 in
 {
   options = {

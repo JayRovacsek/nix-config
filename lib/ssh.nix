@@ -8,9 +8,7 @@ let
   # also in the mix
   #
   # TODO: be less hacky
-  system-configs = builtins.fromJSON (
-    builtins.readFile ../static/build-machines.json
-  );
+  system-configs = builtins.fromJSON (builtins.readFile ../static/build-machines.json);
 
   generate-ssh-config =
     user: identity-files:

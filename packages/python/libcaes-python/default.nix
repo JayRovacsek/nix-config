@@ -6,7 +6,12 @@
   ...
 }:
 let
-  inherit (python3Packages) buildPythonPackage pythonOlder setuptools wheel;
+  inherit (python3Packages)
+    buildPythonPackage
+    pythonOlder
+    setuptools
+    wheel
+    ;
 in
 buildPythonPackage rec {
   pname = "libcaes-python";
@@ -20,7 +25,10 @@ buildPythonPackage rec {
 
   nativeBuildInputs = [ pkg-config ];
 
-  build-system = [ setuptools wheel ];
+  build-system = [
+    setuptools
+    wheel
+  ];
 
   disabled = pythonOlder "3.10";
 

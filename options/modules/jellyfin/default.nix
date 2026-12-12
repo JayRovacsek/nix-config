@@ -98,9 +98,7 @@ in
 
       "jellyfin/config/notifications.xml" = {
         inherit (cfg) user group;
-        text = to-xml (
-          recursiveUpdate defaultNotificationSettings cfg.notification-settings
-        );
+        text = to-xml (recursiveUpdate defaultNotificationSettings cfg.notification-settings);
         mode = "640";
       };
 
@@ -112,9 +110,7 @@ in
 
       "jellyfin/config/logging.default.json" = {
         inherit (cfg) user group;
-        text = builtins.toJSON (
-          recursiveUpdate defaultLoggingSettings cfg.loggingSettings
-        );
+        text = builtins.toJSON (recursiveUpdate defaultLoggingSettings cfg.loggingSettings);
         mode = "640";
       };
     };

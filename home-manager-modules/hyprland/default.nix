@@ -9,9 +9,7 @@
 let
   # Check if nvidia drivers are present on the host, we can assume if
   # yes, we can/should apply some opinions
-  nvidia-present = builtins.any (
-    driver: driver == "nvidia"
-  ) osConfig.services.xserver.videoDrivers;
+  nvidia-present = builtins.any (driver: driver == "nvidia") osConfig.services.xserver.videoDrivers;
 
   # Set some ENV variables if nvidia is present
   optional-env-values = lib.optionalAttrs nvidia-present {
