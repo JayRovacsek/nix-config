@@ -30,8 +30,17 @@ let
   # BedrockConnect >= 1.72.0 defaults to NetherNet mode, which requires
   # Java >= 17; Temurin JRE 21 is the current LTS runtime offered by
   # nixpkgs and replaces the former Java 8 baseline.
+  #
+  # The fat jar extracts its own libdatachannel natives at runtime and
+  # dlopen()s them against system OpenSSL 3 (libcrypto.so.3). NixOS has
+  # no global /usr/lib, so the linker needs openssl's lib dir spelled
+  # out — upstream's eclipse-temurin images get libssl3 from Ubuntu for
+  # free, and fail identically without it.
   wrapper = pkgs.writeShellScriptBin "bedrock-connect" ''
-    ${pkgs.temurin-jre-bin-21}/bin/java -jar ${bedrock-connect-bin}
+    export LD_LIBRARY_PATH="${
+      lib.makeLibraryPath [ pkgs.openssl ]
+    }''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    exec ${pkgs.temurin-jre-bin-21}/bin/java -jar ${bedrock-connect-bin} "$@"
   '';
 in
 stdenv.mkDerivation {
