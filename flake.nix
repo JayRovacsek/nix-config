@@ -511,12 +511,26 @@
             };
 
             # Custom hooks
+            # Local commits must only ever see staged filenames: prek
+            # stashes unstaged WIP during hook runs, so whole-repo fix-mode
+            # collided deterministically with pending changes. CI semantics
+            # are preserved because the flake-check derivation passes the
+            # full exported tree as filenames. statix fix accepts a single
+            # target, so fan out per *.nix file.
             statix-write = {
               enable = true;
               name = "Statix Write";
-              entry = "${pkgs.statix}/bin/statix fix";
+              entry = "${pkgs.writeShellScript "statix-write" ''
+                rc=0
+                for f in "$@"; do
+                  case "$f" in
+                    *.nix) "${pkgs.statix}/bin/statix" fix "$f" || rc=1 ;;
+                  esac
+                done
+                exit "$rc"
+              ''}";
               language = "system";
-              pass_filenames = false;
+              pass_filenames = true;
             };
 
             trufflehog-verified = {
