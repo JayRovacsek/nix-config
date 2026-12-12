@@ -552,10 +552,6 @@
           checks = {
             # authelia-auth = import ./tests/authelia-auth.nix { inherit pkgs self; };
 
-            bedrock-connect-integration = import ./tests/bedrock-connect-integration.nix {
-              inherit pkgs self;
-            };
-
             headscale-declarative = import ./tests/headscale-declarative.nix {
               inherit pkgs self;
             };
@@ -566,6 +562,17 @@
             git-hooks = self.inputs.git-hooks.lib.${system}.run {
               src = self;
               hooks = gitHooks;
+            };
+          }
+          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            # BedrockConnect is deliberately Linux-only (see the
+            # otherSkipNonLinux note in packages/default.nix), so this VM
+            # test can only evaluate on Linux; gating keeps flake checks
+            # alive on the darwin systems in defaultSystems. aarch64-linux
+            # evaluates but the NetherNet natives remain unexercised
+            # there — only x86_64-linux has a verified run.
+            bedrock-connect-integration = import ./tests/bedrock-connect-integration.nix {
+              inherit pkgs self;
             };
           };
 
