@@ -552,6 +552,10 @@
           checks = {
             # authelia-auth = import ./tests/authelia-auth.nix { inherit pkgs self; };
 
+            bedrock-connect-integration = import ./tests/bedrock-connect-integration.nix {
+              inherit pkgs self;
+            };
+
             headscale-declarative = import ./tests/headscale-declarative.nix {
               inherit pkgs self;
             };
