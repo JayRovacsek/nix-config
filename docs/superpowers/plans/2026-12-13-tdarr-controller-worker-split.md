@@ -555,6 +555,8 @@ Message: `feat(modules): add standalone worker module consuming inventory defaul
 
 Mirror `hosts/goldeen/default.nix` minimal-set (dropping jellyfin-era extras we do not need yet — agenix/alloy/nix-topology can be added when secrets/metrics wiring lands; time+timesyncd kept for scheduler integrity):
 
+> **Retro-ratification (final review, 2026-12-13):** the shipped `hosts/weezing/default.nix` supersedes the verbose users snippet below in two respects: (a) the media group is inherited wholesale from `services.media.groups` — tdarr reaches the group via the inventory record's PRIMARY `group = "media"` rather than a host-restated members list; (b) `users.tdarr` is the inventory record merged with `// { extraGroups = [ "video" "render" ]; }` — closing the plan snippet's GPU-device-groups gap while keeping every literal uid/gid inside the inventory (owner rule). The "agenix not imported yet" limb of this paragraph was overtaken by the Task 7 collision ratification (Task 8 Step 1 item 2 footnote): the agenix import ships from day one. Probe guidance for projection-targeted gates: `hosts/weezing/README.md` §8.
+
 ```nix
 { self, ... }:
 {
@@ -623,7 +625,7 @@ Message: `feat(tree-wide): assemble weezing controller worker guest and join dra
 - Modify: this plan file (tick checkboxes as tasks complete — commit alongside each task's own commit where practical)
 - Optional create (D6-dependent): `secrets/tdarr/server-env.age` / `secrets/tdarr/node-env.age` — **only** when the owner confirms auth posture; generate contents offline (`openssl rand -base64 48` style), NEVER commit plaintext; recipient identities follow the existing per-host agenix wiring (mirror `modules/nextcloud/default.nix:26-41` consumer pattern; exact runtime path under the guest to be confirmed against that module during execution, not guessed here).
 
-- [ ] **Step 1: Document operator follow-ups (add to plan or a short `hosts/weezing/README.md`)**
+- [x] **Step 1: Document operator follow-ups (add to plan or a short `hosts/weezing/README.md`)** — delivered as `hosts/weezing/README.md`, the plan-sanctioned alternative location
 
 1. DHCP reservation for D2 MAC outside this repo (inventory encode-IP convention implies an external lease map).
 2. Authelia rules auto-generate from `authelia = true` (nidorino) — nothing to edit there; nginx FQDN vhost (`tdarr.<domain>`) is OPTIONAL phase 2 (wire per `hosts/nidorina/nginx.nix` proxyPass pattern only if UI exposure beyond LAN is wanted). **Auth-enablement precondition:** ~~weezing ships WITHOUT the `agenix` import~~ ⚠️ RATIFICATION (Task 7): precondition (a) is satisfied OUT-OF-BAND — `hosts/weezing/default.nix` imports `agenix` from day one because `container-guest → modules/ssh` ASSIGNS `age.*` options whose DECLARATIONS ship only with the agenix module (goldeen-precedented; the initial no-agenix plan collided at eval and was fix-forwarded). Live obligations on a D6 flip reduce to: (b) declare `age.secrets` for the server/node env files with correct recipient identities (mirror `modules/nextcloud/default.nix:26-41`), (c) verify the decrypted runtime path inside the guest (dragonite auto-binds `/agenix` per `hosts/dragonite/containers.nix:232-237`). Interim tolerance option: dash-prefixed `environmentFile` values (`-/run/agenix/tdarr-server-env`) make systemd ignore absence instead of hard-failing the unit. **Separate PRE-DEPLOY prerequisite (blocks first boot of `container@weezing`, not the merge):** the weezing agent identities (`/agenix/id-ed25519-weezing-primary` [+ secondary per fleet convention]) exist nowhere in-repo — generate host-side via the `generate-host-agenix-keys` app (`apps/agenix.nix`, which iterates `nixosConfigurations` and covers weezing automatically post-registration) and distribute into dragonite's agenix store tree alongside the existing siblings (identical wiring to the other nineteen guests; "secrets never live in this repo" per `containers.nix:52-53`). Until then, any agenix decrypt needing a weezing identity — including the shared `secrets/ssh/type-*.age` blobs activated inside the guest — fails at activation.
@@ -631,7 +633,7 @@ Message: `feat(tree-wide): assemble weezing controller worker guest and join dra
 4. Tdarr package lag: nixpkgs pin carries 3.10.00 vs upstream 3.12.x rolling — accept via `updateScript` cadence; revisit only if a needed feature/plugin demands newer.
 5. UAT tuning: first real transcode batch informs the crf targets, `minSavingPercentBeforeSwap`, the D6 auth flip, and whether D4 quotas become necessary.
 
-- [ ] **Step 2: Final verification-before-completion sweep (@verification-before-completion)**
+- [x] **Step 2: Final verification-before-completion sweep (@verification-before-completion)** — sweep evidence (probes, lints, owner-rule scans) committed alongside `9e262263` and re-verified by the final whole-implementation review
 
 Re-run Task 7 Steps 3–5 end to end on the final tree; confirm `git status` clean (aside from this doc), hooks passed, and every checkbox ticked. Only then declare completion — evidence over assertion.
 
