@@ -204,6 +204,87 @@ rec {
       }
     ) { } shares;
 
+  # Backend-neutral virtiofs share descriptors for a guest: the SAME binds
+  # as bind-mounts-for (agenix identity dir, state files, curated inventory
+  # shares), re-rendered for the qemu virtiofs backend (plan §7 D2-deferred
+  # parity-first posture: mirror the container bind semantics share-for-
+  # share instead of introducing a new layout). Each record is shaped for
+  # microvm.nix's `microvm.shares` submodule (proto = "virtiofs", D1):
+  #
+  #   { tag, source, mountPoint, proto = "virtiofs", readOnly }
+  #
+  # `tag` derives deterministically from the bind name (sanitised to
+  # [A-Za-z0-9_.-]); tags become virtiofsd program names and socket-path
+  # fragments, so they must stay filesystem/socket-safe and unique WITHIN a
+  # guest — the assertMsg below fails loudly on a sanitisation collision
+  # rather than letting two shares fight over one tag. Cross-category
+  # uniqueness against the backend-injected shares (the guest wrapper's
+  # `journal` and `ro-store` tags) is asserted by the consuming module,
+  # which sees the whole share list; this function only judges its own
+  # renders.
+  #
+  # NOTE: `source` keeps the container backend's hostPath verbatim — the
+  # hosting backend must have created those directories (the microvm host
+  # adapter seeds them through the contract's tmpfiles folds; upstream
+  # microvm.nix's 10-microvm tmpfiles settings additionally pre-create
+  # share source directories).
+  virtiofs-shares-for =
+    name:
+    let
+      # Character-level sanitiser (Nix has no regex substitution in stdlib):
+      # keep [A-Za-z0-9_.-], map everything else to '-'.
+      sanitise-tag =
+        s:
+        lib.concatStrings (
+          map (c: if builtins.match "[A-Za-z0-9_.-]" c != null then c else "-") (lib.stringToCharacters s)
+        );
+
+      binds = bind-mounts-for name;
+      bindNames = builtins.attrNames binds;
+      tags = map sanitise-tag bindNames;
+
+      collided = lib.filter (t: builtins.length (lib.filter (x: x == t) tags) > 1) (lib.unique tags);
+
+      empty = builtins.filter (t: t == "") tags;
+    in
+    assert lib.assertMsg (collided == [ ])
+      "guest-contract.virtiofs-shares-for: guest '${name}' has virtiofs share-tag collision(ies) ${builtins.toJSON (lib.unique collided)} after sanitisation; bind names must map to distinct [A-Za-z0-9_.-] tags — rename the inventory share entries.";
+    assert lib.assertMsg (empty == [ ])
+      "guest-contract.virtiofs-shares-for: guest '${name}' has an inventory share whose name sanitises to an EMPTY virtiofs tag; share names must contain at least one [A-Za-z0-9_.-] character.";
+    map (
+      bindName:
+      let
+        bind = binds.${bindName};
+      in
+      {
+        tag = sanitise-tag bindName;
+        source = bind.hostPath;
+        inherit (bind) mountPoint;
+        proto = "virtiofs";
+        readOnly = bind.isReadOnly;
+      }
+    ) bindNames;
+
+  # ---------------------------------------------------------------------------
+  # Journald harvest (microvm backend)
+  # ---------------------------------------------------------------------------
+
+  # Host-side symlink making a microvm guest's harvested journal visible
+  # under the host's /var/log/journal tree. Mirrors the recovered legacy
+  # microvm-host rule (git show c8ca3184^:modules/microvm-host/default.nix)
+  # verbatim in shape. The harvest DIRECTORY is hostname-keyed per decision
+  # D4 (/var/lib/microvms/<hostname>/journal, the convention recorded in
+  # modules/impermanence and emitted by lib/microvm's
+  # generate-journald-share); the INNER per-machine subdirectory is keyed by
+  # the guest's machine id, which the caller must pass as the guest's
+  # RENDERED systemd.machineId (same rendered-value discipline as
+  # agenix-tmpfiles-rules — see .tmp/phase1a-notes.md). The consuming host
+  # adapter asserts rendered-vs-contracted machine-id agreement, so a future
+  # override fails loudly instead of silently orphaning harvest dirs.
+  journald-symlink-rule =
+    name: machineId:
+    "L+ /var/log/journal/${machineId} - - - - /var/lib/microvms/${name}/journal/${machineId}";
+
   # ---------------------------------------------------------------------------
   # Resource limits
   # ---------------------------------------------------------------------------
