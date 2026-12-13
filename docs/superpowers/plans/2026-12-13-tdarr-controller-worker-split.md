@@ -148,7 +148,7 @@ Run: `nix-instantiate --parse common/config.nix` — expect silent success (exit
 
 - [ ] **Step 5: Commit**
 
-`git add common/config.nix && git commit` — message: `feat(inventory): add weezing party host and tdarr service records` (@git-commit skill).
+`git add common/config.nix && git commit` — message as executed: `feat(common): add weezing party host and tdarr service records` (scope corrected from the original `feat(inventory)` draft to a conform-whitelisted value; @git-commit skill).
 
 ---
 
@@ -173,7 +173,7 @@ Run: `nix-instantiate --parse linux/default.nix` — expect exit 0.
 
 - [ ] **Step 3: Commit**
 
-Message: `feat(hosts): register weezing container output`.
+Message as executed: `feat(linux): register weezing container output` (scope corrected from the original `feat(hosts)` draft to a conform-whitelisted value).
 
 ---
 
@@ -196,7 +196,7 @@ Message: `feat(hosts): register weezing container output`.
   "encoderPreference": "svt-av1",
   "skipIfCodecAlreadyAv1": true,
   "minSourceBitrateFloorMbps": { "movies": 2, "tv": 1 },
-  "crfTargets": { "movies": "<CHOICE e.g. 24>", "tv": "<CHOICE e.g. 26>" },
+  "crfTargets": { "movies": 24, "tv": 26 },
   "minSavingPercentBeforeSwap": 10,
   "deleteOriginalAfterSuccess": false,
   "audioStrategy": "copy",
@@ -204,7 +204,7 @@ Message: `feat(hosts): register weezing container output`.
 }
 ```
 
-Replace CHOICE placeholders with owner values (Decision Register does not list crf floors — ask in the final gate; until then any plausible value marked `// provisional` in README is acceptable, tuned in UAT).
+D12 RESOLVED at the owner gate: crf 24 (movies) / 26 (tv) accepted as PROVISIONAL — the README must mark them "tune after first UAT transcode batch". `minSavingPercentBeforeSwap: 10` likewise provisional.
 
 - [ ] **Step 3: Validate JSON**
 
@@ -212,7 +212,7 @@ Run: `jq -e . modules/tdarr/flows/av1-policy.json >/dev/null && echo OK` — exp
 
 - [ ] **Step 4: Commit**
 
-Message: `feat(tdarr): seed AV1 pipeline policy assets and operator checklist`.
+Message: `feat(modules): seed AV1 pipeline policy assets and operator checklist` (scope corrected to a conform-whitelisted value; `tdarr` is not an allowed scope).
 
 ---
 
@@ -434,7 +434,7 @@ Run: `nix-instantiate --parse modules/tdarr/default.nix` — expect exit 0. Fix 
 
 - [ ] **Step 4: Commit**
 
-Message: `feat(tdarr): rewrite module as controller with GPU escapes and policy seeds`.
+Message: `feat(modules): rewrite module as controller with GPU escapes and policy seeds` (scope corrected to a conform-whitelisted value).
 
 ---
 
@@ -533,7 +533,7 @@ Run: `nix-instantiate --parse modules/tdarr-node/default.nix` — expect exit 0.
 
 - [ ] **Step 3: Commit**
 
-Message: `feat(tdarr-node): add standalone worker module consuming inventory defaults`.
+Message: `feat(modules): add standalone worker module consuming inventory defaults` (scope corrected to a conform-whitelisted value).
 
 ---
 
@@ -605,7 +605,7 @@ Run: `git add -A && nix flake check` (or the narrower pre-commit subset: `statix
 
 - [ ] **Step 6: Commit**
 
-Message: `feat(weezing): assemble controller+worker guest and join dragonite party`.
+Message: `feat(tree-wide): assemble weezing controller worker guest and join dragonite party` (spans `hosts/weezing/` + `hosts/dragonite/containers.nix`; scope corrected to a conform-whitelisted value).
 
 ---
 
