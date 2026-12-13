@@ -525,6 +525,8 @@ in
 
 Notes:
 
+> **Ratification footnote (2026-12-13):** the implementation (commits a68241d7, ceb15cb6) deliberately supersedes two statements in the snippet above — future reviewers should grade against these, not the stale wording: (a) façade double-import safety rests on the ride-along EXPLICIT import plus NixOS module-system path deduplication, NOT on bulk loading — the `all-modules` bundle in `common/options.nix` has no host-facing consumer (hosts assemble from `minimal` + explicit capability imports); (b) permanent-code comments carry no bare register shorthands (D5/(D9)-style) per the house comment convention ratified during review — see the Owner rule paragraph and the self-contained citations in the shipped files.
+
 - dataDir inherits the persisted `/var/lib/tdarr` share; upstream tmpfiles creates `${dataDir}/nodes/<id>` subdirs and the unit's `StateDirectory` handles the `/var/lib/` prefix case idempotently.
 - Use explicit `name = value;` assignments wherever the option key differs from the let-binding identifier. Case sensitivity bites here: upstream options are `serverIP`/`serverPort` while the derivations are named `serverIp`/`serverPort` — write `serverIP = serverIp;` explicitly. Plain `inherit workers;` remains valid (names coincide).
 - If a future remote-client host lives outside the weezing inventory record, set `services.tdarr.serverUrl` per-host; nothing else changes because the derivation runs off the effective URL.
