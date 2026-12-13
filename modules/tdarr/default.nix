@@ -51,9 +51,9 @@ in
         group = "media";
         server = lib.mkIf isController {
           enable = true;
-          serverPort = inv.port; # 8266 from inventory
+          serverPort = inv.port; # API port sourced from the services.tdarr inventory record
           webUIPort = cfg.webuiPort; # façade default <- inventory webui-port
-          serverIP = "0.0.0.0";
+          # server bind address intentionally unset — upstream default binds all interfaces; fleet-relevant addresses live in the inventory record
           openFirewall = true;
           cronPluginUpdate = "0 2 * * *"; # carried over from legacy intent
           maxLogSizeMB = 10;

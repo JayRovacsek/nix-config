@@ -82,7 +82,7 @@ in
       # display name defaults upstream to "<hostname>-<nodeId>" (e.g. weezing-local)
       serverURL = serverUrl;
       serverIP = serverIp; # must match serverURL host — the node
-      serverPort = serverPort; # binary uses these for internal API calls
+      inherit serverPort; # binary uses these for internal API calls
       type = "mapped";
       priority = 0;
       pollInterval = 2000;
