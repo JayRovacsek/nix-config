@@ -8,6 +8,8 @@
 
 **Tech Stack:** NixOS modules (pinned nixpkgs rev `f13cc2263db2091fb4650f8029eb334455cbde33`, ships `services.misc.tdarr` + `pkgs.tdarr` v3.10.00 unfree — `allowUnfree=true` already global), systemd-nspawn party containers (`hosts/dragonite/containers.nix`), agenix secrets, Blocky DNS, nixfmt/statix/deadnix pre-commit hooks. Australian English in all prose. Temporary files, if ever needed, go under `.tmp/` in-repo and are cleaned up afterwards (never `/tmp`).
 
+**Owner rule (2026-12-13, ratified post-Task-6):** every literal port or IP value for Tdarr lives SOLELY in the `common/config.nix` `services.tdarr` inventory record (house pattern: bazarr/jellyfin-style fields). Modules and the façade reference inventory FIELD NAMES — in code AND in comments/descriptions/examples — never numeric literals. Consequences applied at ratification: the controller's redundant `serverIP = "0.0.0.0"` assignment is dropped (upstream binds all interfaces by default; a bind-wildcard carries no fleet-relevant address); the façade's fictional-IP `example` is dropped; trailing comments cite fields (e.g. "API port from services.tdarr.port"). Tasks 7–8 (guest assembly, handover docs) MUST obey — including any runbook prose, which should point at the inventory record rather than restate values.
+
 **Evidence anchors** (verified against the pin / repo during planning):
 
 - Upstream options: `services.tdarr.{enable,package,dataDir,libraryDir,user,group}`; `services.tdarr.server.*` as listed above; `services.tdarr.nodes.<id>.{enable,package,name,dataDir,serverURL,serverIP,serverPort,type,priority,pollInterval,startPaused,maxLogSizeMB,cronPluginUpdate,pathTranslators,workers.{transcodeGPU,transcodeCPU,healthcheckGPU,healthcheckCPU},environmentFile}`. Units: `tdarr-server`, `tdarr-node-<id>`, `tdarr-node-config-<id>` (oneshot API sync via curl+jq). Auto user/group creation only when names equal `"tdarr"`; additive merge with our own declarations is expected (proved by Task 5 eval gate).
@@ -508,7 +510,7 @@ in
       # name defaults to "${config.networking.hostName}-${localNodeId}" upstream (D9)
       serverURL = serverUrl;
       serverIP = serverIp;                 # must match serverURL host (upstream node
-      serverPort = serverPort;             # binary uses these for internal API calls)
+      inherit serverPort;             # binary uses these for internal API calls)
       type = "mapped";
       priority = 0;
       pollInterval = 2000;
