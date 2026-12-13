@@ -43,7 +43,10 @@ rec {
   # modules/guest-base implements this on the guest side; host-side seeding
   # must agree with it. Assumption (documented in .tmp/phase1a-notes.md):
   # no guest overrides systemd.machineId, so the inventory-derived value is
-  # identical to the previously rendered guest config value.
+  # identical to the previously rendered guest config value. Enforced at
+  # eval time since the Gate G1 remediations: modules/container-host asserts
+  # every roster guest's RENDERED systemd.machineId equals machine-id-of,
+  # so a silent override fails loudly instead of desyncing the host seeding.
   machine-id-of = name: builtins.hashString "md5" name;
 
   # Inventory entry for a guest name (throws for unknown names, matching
@@ -143,14 +146,35 @@ rec {
   # Shares & bind mounts
   # ---------------------------------------------------------------------------
 
+  # Keys a `shares` inventory entry may carry, on top of its bind `name`:
+  # the exact whitelist the pre-extraction containers.nix forwarded
+  # (confirmed against 0bd0b2c5^:hosts/dragonite/containers.nix). Anything
+  # else fails evaluation loudly instead of being silently dropped or
+  # forwarded into the container bindMounts surface (Gate G1 remediation 4).
+  share-bind-keys = [
+    "hostPath"
+    "mountPoint"
+    "isReadOnly"
+  ];
+
   # Backend-neutral bind declarations for a guest: the agenix identity
   # directory, the state files, and the curated inventory shares — all as
   # { hostPath, mountPoint, isReadOnly } keyed by bind name. Mirrors the
   # bindMounts synthesis in containers.nix.
+  #
+  # Share handling is NARROWED to share-bind-keys above (plus each entry's
+  # `name`, consumed as the bind key): an inventory share carrying any other
+  # key trips the assertMsg below rather than being dropped or forwarded.
+  # Guests whose inventory entry declares no `shares` at all contribute
+  # only the agenix/state mounts (`entry.shares or [ ]` — least surprising
+  # for a library helper: every current inventory entry declares shares,
+  # empty lists included, so the default is presently unreachable; it only
+  # future-proofs non-inventory callers instead of throwing on absent data).
   bind-mounts-for =
     name:
     let
       entry = entry-of name;
+      shares = entry.shares or [ ];
     in
     {
       agenix = {
@@ -169,11 +193,16 @@ rec {
     ) (state-files-for name)
     // lib.foldl' (
       acc: share:
+      let
+        unknown = lib.subtractLists ([ "name" ] ++ share-bind-keys) (builtins.attrNames share);
+      in
+      assert lib.assertMsg (unknown == [ ])
+        "guest-contract.bind-mounts-for: guest '${name}' share '${share.name}' declares unsupported inventory key(s) ${builtins.toJSON unknown}; the whitelist is 'name' + ${builtins.toJSON share-bind-keys} (mirrors the pre-extraction containers.nix). Unsupported keys are neither dropped nor forwarded — fix the inventory entry or extend share-bind-keys deliberately.";
       acc
       // {
-        "${share.name}" = lib.removeAttrs share [ "name" ];
+        "${share.name}" = lib.filterAttrs (key: _: builtins.elem key share-bind-keys) share;
       }
-    ) { } entry.shares;
+    ) { } shares;
 
   # ---------------------------------------------------------------------------
   # Resource limits
@@ -209,17 +238,28 @@ rec {
   # Network intent (MAC-address keyed, backend agnostic)
   # ---------------------------------------------------------------------------
 
-  # Interface intent for a guest: the MAC the backend must attach to the
-  # guest and the VLAN/bridge it belongs to. macAddress is null for guests
-  # absent from a VLAN-backed segment.
+  # Interface intent for a guest: the MAC the hosting backend must attach
+  # to the guest and the VLAN/bridge it belongs to. Null defaults stated
+  # honestly: macAddress and vlan fall back to null when the inventory
+  # entry does not declare them (only the 20 VLAN-backed fleet entries do;
+  # the remaining inventory entries have neither). Because the bridge name
+  # is derived from the vlan, iface-intent is only meaningful for
+  # VLAN-backed guests: a null-vlan caller is REJECTED by the assertMsg
+  # below (naming the guest) instead of silently yielding a nonsense
+  # "br-null" bridge, and a missing macAddress stays a legitimate null for
+  # backends that do not need MAC attachment.
   iface-intent =
     name:
     let
       entry = entry-of name;
+      vlan = entry.vlan or null;
     in
+    assert lib.assertMsg (vlan != null)
+      "guest-contract.iface-intent: guest '${name}' declares no 'vlan' in the shared inventory (common/config.nix); iface-intent is only defined for VLAN-backed guests — declare a vlan for this guest or give the caller a non-networking accessor.";
     {
-      inherit (entry) macAddress vlan;
-      bridge = "br-${entry.vlan}";
+      macAddress = entry.macAddress or null;
+      inherit vlan;
+      bridge = "br-${vlan}";
     };
 
   # ---------------------------------------------------------------------------
