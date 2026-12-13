@@ -1,0 +1,12 @@
+{
+  "_note": "Bootstrap policy constants consumed by operators when authoring Tdarr FlowTemplates in the UI. Not automatically applied by Tdarr; keep in sync with flows/README.md checklist. Schema is repo-proprietary — do not expect upstream recognition.",
+  "version": 1,
+  "encoderPreference": "svt-av1",
+  "skipIfCodecAlreadyAv1": true,
+  "minSourceBitrateFloorMbps": { "movies": 2, "tv": 1 },
+  "crfTargets": { "movies": 24, "tv": 26 },
+  "minSavingPercentBeforeSwap": 10,
+  "deleteOriginalAfterSuccess": false,
+  "audioStrategy": "copy",
+  "libraries": ["movies", "tv"]
+}
