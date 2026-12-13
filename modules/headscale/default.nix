@@ -10,12 +10,22 @@ let
     grpcPort
     metricsPort
     port
+    publicDomain
+    subdomain
     ;
 
   # Use the configured value for ACL generation
   inherit (config.services.headscale.settings.dns) base_domain;
   # Default value from flake common config
   defaultBaseDomain = self.common.config.services.headscale.base_domain;
+
+  # All upstream DNS resolvers blocky manages, consumed verbatim by
+  # dns.nameservers.global below (no hard-coded copy). Reached through
+  # self.common — pure flake data present in every evaluation, including the
+  # VM tests — rather than config.services.blocky.*, so this cannot crash
+  # eval on a closure without the blocky NixOS module (the latent trap
+  # already noted for the extra_records mkIf further down).
+  blocky-nodes = self.common.config.services.blocky.nodes;
 
   # Each entry maps to a preauth-<name>.age secret. Keys are tagged so
   # their nodes register as tagged devices (headscale 0.28+ requires a key
@@ -136,29 +146,24 @@ in
     # endpoint on :8080 exclusively, never gRPC. Opening the port would
     # advertise a closed listener and invite casual exposure of an
     # unencrypted control plane.
+    #
+    # NOTE: metricsPort (9090) is deliberately NOT opened here either
+    # (user-adjudicated): metrics_listen_addr is bound to 127.0.0.1 on
+    # purpose, and nothing scrapes headscale metrics cross-machine today —
+    # the alloy stack has no headscale job — so an inbound rule would be
+    # inert. The trusted-management-CIDR follow-up (common/topology.nix
+    # derives per-VLAN cidrv4 values, e.g. headscale VLAN 25 =>
+    # 192.168.25.0/24, but nothing consumes them in firewall rules) only
+    # becomes relevant IF a remote collector is ever wanted; at that point
+    # re-open the binding and add a source-scoped rule (nftables/iptables
+    # extraConfig snippet) together, not one without the other.
     allowedTCPPorts = [
       port
-      metricsPort
     ];
     allowedUDPPorts = [
       port
       derpServerStunPort
     ];
-
-    # TODO(headscale-metrics-exposure): headscale serves its Prometheus
-    # metrics on :9090 with no authentication or TLS, and this rule currently
-    # lets any routable source scrape them. A repo audit (common/, modules/
-    # alloy|prometheus|grafana/, tofu configs, hosts/magikarp) found no
-    # existing trusted-monitoring/admin CIDR constant or VLAN-aware firewall
-    # helper to restrict ingress against: common/topology.nix derives
-    # per-VLAN cidrv4 values (headscale VLAN 25 => 192.168.25.0/24) but
-    # nothing consumes them in firewall rules, and alloy scrapes only
-    # localhost exporters today (no headscale job), so tightening the source
-    # now would mean guessing a subnet and potentially breaking future
-    # collectors. Deliberately left as-is; follow-up: introduce a trusted
-    # management-network CIDR in common config, then scope this rule via an
-    # nftables/iptables extraConfig snippet. Until then, do not expose this
-    # host beyond the trusted LAN.
   };
 
   services.headscale = {
@@ -177,15 +182,17 @@ in
         server = {
           enabled = true;
           region_id = 999;
-          region_code = "rovacsek";
-          region_name = "stun.headscale.rovacsek.com";
+          # Derived from the public DNS zone in common config: first label of
+          # publicDomain ("rovacsek.com" => "rovacsek").
+          region_code = lib.head (lib.splitString "." publicDomain);
+          region_name = "stun.${subdomain}.${publicDomain}";
           stun_listen_addr = "0.0.0.0:${builtins.toString derpServerStunPort}";
         };
         auto_update_enabled = true;
         update_frequency = "24h";
       };
 
-      server_url = "https://headscale.rovacsek.com";
+      server_url = "https://${subdomain}.${publicDomain}";
 
       node.ephemeral.inactivity_timeout = "5m";
 
@@ -193,8 +200,9 @@ in
         base_domain = lib.mkDefault defaultBaseDomain;
         override_local_dns = false;
         magic_dns = true;
-        # Replace this in time with resolved magic DNS address of my DNS resolvers.
-        nameservers.global = [ "192.168.1.220" ];
+        # Global resolvers: every node blocky manages (see blocky-nodes
+        # above), replacing the former single hard-coded address.
+        nameservers.global = blocky-nodes;
         search_domains = [ base_domain ];
 
         # Because we utilise blocky locally across all machines but
@@ -225,9 +233,13 @@ in
       #   support for the gRPC listener, so remote gRPC (CLI-over-TCP) is
       #   unsupported/unencrypted; the sanctioned remote-admin path is the REST
       #   API on :8080 (used by headPlane) or the local unix socket.
-      # - metrics_listen_addr is 0.0.0.0 pending the trusted-source scoping
-      #   described by the TODO in networking.firewall above; revisit both
-      #   together with that follow-up.
+      # - metrics_listen_addr is on 127.0.0.1 by explicit user adjudication:
+      #   nothing scrapes headscale metrics cross-machine today (alloy has no
+      #   headscale job), so the endpoint stays loopback-only and the
+      #   matching inbound firewall rule was dropped as inert. If a remote
+      #   collector is ever wanted, re-open the binding and add a
+      #   source-scoped rule (trusted management CIDR) together — see the
+      #   notes in networking.firewall above.
       metrics_listen_addr = "127.0.0.1:${builtins.toString metricsPort}";
       grpc_listen_addr = "127.0.0.1:${builtins.toString grpcPort}";
     };
