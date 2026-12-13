@@ -29,7 +29,7 @@ in
       type = lib.types.port;
       default = inv.webui-port;
       defaultText = lib.literalExpression "self.common.config.services.tdarr.webui-port";
-      description = "Port the Tdarr web UI listens on (distinct from the inventory serverPort 8266 used by node dial-ins).";
+      description = "Port the Tdarr web UI listens on (distinct from the inventory services.tdarr.port field used for node dial-ins).";
     };
 
     workerPreset = lib.mkOption {
@@ -57,9 +57,6 @@ in
         inventory record. Pure-client hosts belonging to a REMOTE controller
         must set this explicitly (see assertion).
       '';
-      # Documentation-range placeholder (RFC 5737) standing in for a REMOTE
-      # controller URL; substitute the real host:port in situ.
-      example = "http://203.0.113.10:8266";
     };
 
     localNodeId = lib.mkOption {
