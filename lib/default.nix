@@ -1,5 +1,6 @@
 { self }:
 {
+  ai-assets = import ./ai-assets.nix { inherit self; };
   authelia = import ./authelia.nix { inherit self; };
   certificates = import ./certificates.nix { inherit self; };
   distributed-builds = import ./distributed-builds.nix { inherit self; };
