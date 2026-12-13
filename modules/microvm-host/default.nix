@@ -50,7 +50,11 @@
 #     scope), the consumer asserts the merged parent attachment list is
 #     duplicate-free and fails evaluation loudly with the resolution
 #     options (.tmp/g1-remediation-notes.md Phase 2 TODO, discharged
-#     here);
+#     here). A companion guard covers the OTHER merge axis (G2 finding 3):
+#     the network-unit KEYSPACE, where `// tapJoins` REPLACES rather than
+#     merges — a pre-merge assertion rejects any fragment-contributed key
+#     invading the adapter's reserved 40- lane, loud on collision, silent
+#     on a clean merge;
 #   - emits seed/tmpfiles + agenix rules FROM THE CONTRACT exactly as
 #     container-host does: rendered age.identityPaths via
 #     guest-contract.agenix-tmpfiles-rules, the triple-fold composition
@@ -104,11 +108,35 @@ let
   guestNames = config.microvm-host.guests;
 
   # Party members drawn from the shared inventory, in inventory declaration
-  # order — the same selection shape as container-host (silently skips
-  # names absent from the inventory, mirroring its preserved behaviour).
+  # order — the same selection shape as container-host (names absent from
+  # the inventory are skipped, mirroring its preserved behaviour).
   partyCommonConfigs = builtins.filter (x: builtins.elem x.hostname guestNames) (
     builtins.attrValues self.common.config.hosts
   );
+
+  # Roster names that failed resolution against the inventory, in roster
+  # order (G2 finding 2). The downstream folds iterate the RESOLVED party,
+  # so the skip itself is unchanged — but a plain skip hid typos forever.
+  # Surface them through config.warnings instead, keeping success-path
+  # behaviour intact (see rosterDriftWarnings below).
+  inventoryHostNames = builtins.attrNames self.common.config.hosts;
+
+  unresolvedGuestNames = lib.unique (
+    builtins.filter (name: !(builtins.elem name inventoryHostNames)) guestNames
+  );
+
+  # Surfacing mechanism (G2 finding 2): routed through the MODULE SYSTEM's
+  # native `config.warnings` channel rather than a raw lib.warn — this pin's
+  # toplevel consumer (lib.assertMS.checkAssertWarn) forces EVERY element
+  # of config.assertions (`filter (x: !x.assertion)`), so borrowing the
+  # assertions list for carriers would crash eval on anything but well-formed
+  # assertion records (caught empirically by the fire test). The warnings
+  # channel prints each entry via showWarnings exactly when the toplevel
+  # derivation is constructed — silent on a clean roster (empty list,
+  # nothing forced), actionable on drift, deduplicated per unique message.
+  rosterDriftWarnings = lib.optionals (unresolvedGuestNames != [ ]) [
+    "microvm-host: roster guest name(s) ${builtins.toJSON unresolvedGuestNames} were NOT FOUND in the shared inventory and will be SKIPPED (no microvm.vms entry, no network/state rules for them). Spell-check against the hostnames in common/config.nix (the `hosts` attrset; each roster entry must equal one entry's `hostname` value)."
+  ];
 
   party = builtins.map (
     x:
@@ -325,6 +353,21 @@ let
     v: builtins.length (lib.filter (x: x == v) parentAttachmentVlans) > 1
   ) (lib.unique parentAttachmentVlans);
 
+  # G2 finding 3 guard data: BIND the fragment's network contribution ONCE
+  # (mkVlanNetworks is pure — the value is shared with the merge site in
+  # config below, so there is a single evaluation), then harvest any key it
+  # places in the 40- lane reserved for tap joins. The merged assignment
+  # uses `//`, which REPLACES on overlap instead of erroring: a future
+  # fragment revision reaching into 40- would silently evict a tap join
+  # (and vice versa). Fail loudly instead — silent on a clean merge, since
+  # an assertion's message thunk is only formatted when the assertion is
+  # false.
+  fragmentNetworks = vlanBridgeNetDefs.mkVlanNetworks vlans parentUnit;
+
+  tapLaneCollisions = builtins.filter (key: lib.hasPrefix "40-" key) (
+    builtins.attrNames fragmentNetworks
+  );
+
   collisionAssertions = [
     {
       assertion = duplicatedParentVlans == [ ];
@@ -333,6 +376,10 @@ let
     {
       assertion = vlans == [ ] || parentAttachmentVlans != [ ];
       message = "microvm-host: VLAN netdefs were emitted for the roster but the '${parentUnit}' uplink unit carries no attachment — the host system has no networkd uplink matching '${parentUnit}'. Import the systemd-networkd module (the repo idiom) or rename parentUnit to the host's actual uplink unit deliberately.";
+    }
+    {
+      assertion = tapLaneCollisions == [ ];
+      message = "microvm-host: the shared vlan-bridges fragment contributed networkd unit key(s) ${builtins.toJSON tapLaneCollisions} invading the 40- lane RESERVED for microvm-host tap joins. The merged assignment is `fragmentNetworks // tapJoins` — // REPLACES on key overlap instead of merging, so the clash would silently evict either def (a lost tap join). Lane reservation: the fragment owns 00-/10-/20-/30-; microvm-host's tap joins own 40-. Relane the offending fragment unit out of 40- deliberately (see modules/container-host/vlan-bridges.nix consumption contract); never lean on // ordering to conceal a collision.";
     }
   ];
 
@@ -345,8 +392,9 @@ let
   # networkd reacts to the tap's appearance event-driven, so creation
   # order versus this static unit is irrelevant. Numbering: the shared
   # fragment owns 00-/10-/20-/30- prefixes; 40- is this adapter's lane for
-  # backend-specific attachments (collision-checked against the fragment's
-  # keyspace by construction). Guests WITHOUT a VLAN inventory entry get
+  # backend-specific attachments (the reservation is ENFORCED by the
+  # tapLaneCollisions assertion in the collision-guard section above, not
+  # merely by convention). Guests WITHOUT a VLAN inventory entry get
   # no automatic attachment — deliberate: their connectivity is a Phase 3
   # wiring decision, not something to guess.
   # ---------------------------------------------------------------------------
@@ -489,8 +537,12 @@ in
         roster drives the microvm.vms.<name> fold, state seeding tmpfiles
         rules, agenix identity rules, journald harvest symlinks, resource
         limits and the VLAN/bridge + tap networkd defs. Names absent from
-        the inventory are silently skipped (mirroring container-host's
-        preserved behaviour). This roster option IS the Phase 3 wiring
+        the inventory are skipped (mirroring container-host's preserved
+        behaviour) — and, diverging deliberately, no longer vanish
+        anonymously: eval surfaces a warning listing the unresolved names
+        and directing the reader to spell-check against the hostnames in
+        common/config.nix (success-path behaviour unchanged). This roster
+        option IS the Phase 3 wiring
         seam: an inventory `backend` flag will decide which adapter (or
         both, on a mixed host) a guest lands in, together with the
         exactly-one-backend partition assertion.
@@ -525,6 +577,11 @@ in
   config = {
     assertions = machineIdSyncAssertions ++ collisionAssertions ++ orderingAssertions;
 
+    # Roster-resolution drift surfacing (G2 finding 2): see the guard-data
+    # comments above; this option is the module-system's native warning
+    # channel, printed when the toplevel derivation is built.
+    warnings = rosterDriftWarnings;
+
     # Upstream places guest processes in group kvm; NixOS does not
     # guarantee that group exists outside libvirtd-style setups, so
     # declare it defensively (merge-safe where it already exists).
@@ -546,8 +603,11 @@ in
       network = {
         netdevs = vlanBridgeNetDefs.mkVlanNetDefs vlans;
         # Shared fragment output, PLUS this adapter's tap-to-bridge
-        # join units (40- series; see tapJoins above).
-        networks = vlanBridgeNetDefs.mkVlanNetworks vlans parentUnit // tapJoins;
+        # join units (40- series; see tapJoins above). Key-space overlap
+        # between the two operands is rejected up-front by the
+        # tapLaneCollisions guard in collisionAssertions, so the `//`
+        # here only ever sees disjoint keys.
+        networks = fragmentNetworks // tapJoins;
       };
     };
 
