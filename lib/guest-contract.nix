@@ -351,6 +351,55 @@ rec {
   # supply their backend-selected subset; ordering follows the given list).
   guests-named = names: lib.map entry-of names;
 
+  # ---------------------------------------------------------------------------
+  # Backend partitioning (Phase 3, Task 3.1)
+  # ---------------------------------------------------------------------------
+
+  # Legal values of the per-guest `backend` inventory flag
+  # (common/config.nix `hosts` entries). Fleet membership is
+  # DECLARATION-based: only entries carrying a `backend` attribute join a
+  # fleet roster. That is what keeps a mixed-fleet host's rendered roster
+  # exact while the schema rolls out tree-wide — the vast majority of the
+  # inventory describes standalone hardware/services that must NEVER be
+  # dragged into anyone's fleet. Semantically an absent flag still denotes
+  # the DEFAULT "container" backend for any consumer interpreting it (the
+  # plan's default), so pre-schema entries behave exactly as before; only
+  # roster participation requires the declaration.
+  valid-backends = [
+    "container"
+    "microvm"
+  ];
+
+  # Derived roster: names of the inventory entries declaring the given
+  # backend, in attrNames (sorted) order. Eval-time validation collects
+  # EVERY malformed declaration in the inventory (illegal backend value,
+  # non-positive/non-integer memoryMb) into ONE assertMsg failure naming
+  # each offender, instead of failing on the first — a typo like "Microvm"
+  # must never silently orphan a guest (plan §8 silent-partition-mismatch risk
+  # row). Pure inventory reads only; safe to call at module config time.
+  backends-of =
+    backend:
+    let
+      entryProblems =
+        name:
+        let
+          entry = hosts.${name};
+          declared = entry.backend or null;
+          memoryMb = entry.memoryMb or null;
+        in
+        (lib.optionals (declared != null && !(builtins.elem declared valid-backends)) [
+          "'${name}' declares backend ${builtins.toJSON declared}, which is not one of ${builtins.toJSON valid-backends}"
+        ])
+        ++ (lib.optionals (memoryMb != null && (!builtins.isInt memoryMb || memoryMb <= 0)) [
+          "'${name}' declares memoryMb ${builtins.toJSON memoryMb}, which is not a positive integer"
+        ]);
+
+      problems = lib.flatten (builtins.map entryProblems (builtins.attrNames hosts));
+    in
+    assert lib.assertMsg (problems == [ ])
+      "guest-contract.backends-of: invalid backend declarations in the shared inventory (common/config.nix): ${builtins.concatStringsSep "; " problems}. Fix the offending entries, or REMOVE a declaration to take that guest out of every fleet roster (absence = not a fleet guest).";
+    builtins.filter (name: (hosts.${name}.backend or null) == backend) (builtins.attrNames hosts);
+
   # NOTE: there is deliberately no fleet-level tmpfiles aggregator here.
   # containers.nix composes systemd.tmpfiles.rules as three separate folds
   # over the guest set — varLib `d` directory rules (derived from
