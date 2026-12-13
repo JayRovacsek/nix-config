@@ -1152,6 +1152,7 @@ _: {
       metricsPort = 9090;
       port = 8080;
       protocol = "http";
+      publicDomain = "rovacsek.com";
       subdomain = "headscale";
     };
     home-assistant = {

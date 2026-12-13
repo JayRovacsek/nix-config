@@ -67,5 +67,8 @@ In this config, there's a few things to be wary of:
 - exposure: recommending LAN-only access for the headscale surfaces. The gRPC
   listener has no TLS support upstream, so plain `:50443` must never be
   exposed publicly (the firewall deliberately does not open it, and the
-  listener binds 127.0.0.1); the metrics listener on `:9090` is unauthenticated
-  and unscoped for now — see the TODO in `modules/headscale/default.nix`
+  listener binds 127.0.0.1); the metrics listener on `:9090` is likewise
+  bound to 127.0.0.1 by deliberate adjudication — nothing scrapes it
+  cross-machine today, and the firewall does not open it. If a remote
+  collector is ever wanted, re-open the binding and add a source-scoped rule
+  (trusted management CIDR) together
