@@ -14,13 +14,23 @@ let
 
   # Inventory-derived default; explicit façade override wins. The façade's
   # format assertion guarantees any override matches scheme://host:port, so
-  # the match below cannot silently yield null on misconfigured input.
+  # the match below cannot silently yield null on misconfigured input — it
+  # validates FORMAT only, not full URI validation: userinfo@, trailing
+  # slashes and IPv6 literals are neither accepted nor meaningfully supported
+  # (LAN-fleet scale).
   serverUrl =
-    if cfg.serverUrl != null then cfg.serverUrl else "http://${inv.ipv4}:${toString inv.port}";
+    if cfg.serverUrl != null then
+      cfg.serverUrl
+    else
+      "${inv.protocol}://${inv.ipv4}:${toString inv.port}";
   urlParts = builtins.match "[a-z]+://([^:/]+):([0-9]+)" serverUrl;
   serverIp = builtins.head urlParts;
   serverPort = lib.toInt (builtins.elemAt urlParts 1);
 
+  # Preset intent: the GPU arrangement pins a single hardware encoder lane
+  # (transcodeGPU = 1) and zeroes CPU transcoding so health checks retain
+  # spare cores; the CPU arrangement spreads load across two software lanes
+  # (transcodeCPU = 2) with a reduced health-check footprint.
   workers =
     if useGpu then
       {
@@ -44,6 +54,12 @@ in
   # identical import paths, so the controller module loading the same façade
   # alongside this one is harmless (same explicit-import pattern the jellyfin
   # capability module uses).
+  # Flake-local coupling: this module assumes the flake-local inventory
+  # singleton — every host evaluated through this flake resolves the same
+  # services.tdarr record (common/config.nix), so a remote bare-metal worker's
+  # derived default dials the single fleet controller. Extraction elsewhere
+  # fails unhelpfully (attribute 'common' missing), leaving room for exactly
+  # one controller per flake with no per-host serverUrl overrides.
   imports = [ ../../options/modules/tdarr ];
 
   # Outer gate is plain `isWorker`: the role enum expresses intent, and this
@@ -59,7 +75,7 @@ in
     # the values in sync with modules/tdarr if either changes.
     services.tdarr = {
       user = lib.mkDefault "tdarr";
-      group = lib.mkDefault inv.users.tdarr.group; # "media" from inventory
+      group = lib.mkDefault inv.users.tdarr.group;
       dataDir = lib.mkDefault "/var/lib/tdarr";
       # The owner-approved media-library scope (movies + tv shares): upstream
       # converts each libraryDir entry into the node unit's ReadWritePaths, so
