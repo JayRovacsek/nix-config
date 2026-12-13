@@ -8,6 +8,7 @@
   etc = import ./etc.nix { inherit self; };
   generators = import ./generators.nix { inherit self; };
   github = import ./github.nix { inherit self; };
+  guest-contract = import ./guest-contract.nix { inherit self; };
   home-manager = import ./home-manager.nix { inherit self; };
   host = import ./host.nix { inherit self; };
   hostnames = import ./hostnames.nix { inherit self; };
