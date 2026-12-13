@@ -977,7 +977,7 @@ _: {
             node = "/dev/dri/renderD128";
           }
           {
-            modifier = "rw";
+            modifier = "rwm";
             node = "/dev/nvidia0";
           }
           {
