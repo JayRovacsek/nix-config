@@ -36,10 +36,12 @@ pkgs.testers.runNixOSTest {
             server_url = lib.mkForce "http://headscale:8080";
             dns.magic_dns = true;
             dns.base_domain = lib.mkForce "test.net";
-            # Keep the DERP map offline: the module's embedded DERP server
-            # (region 999, reachable as headscale:8080) satisfies headscale
-            # 0.29's non-empty requirement, so empty urls avoids the upstream
-            # fetch that fails in the VM (no DNS).
+            # Keep the DERP map offline: the non-empty-initial-DERPMap
+            # requirement predates 0.29 (identical guard since >=0.26); the
+            # module's embedded DERP server (region 999, reachable as
+            # headscale:8080) is added after GetDERPMap, so it alone satisfies
+            # the requirement. Empty urls avoids the upstream fetch that fails
+            # in the VM (no DNS).
             derp = lib.mkForce {
               urls = [ ];
               auto_update_enabled = false;

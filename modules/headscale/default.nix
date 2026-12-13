@@ -85,7 +85,10 @@ let
     }
   ];
 
-  # Devices sharing a key (same namespace) can talk to each other.
+  # Devices that registered with the same tagged pre-auth key share that tag
+  # and can therefore reach each other. Since headscale 0.28 tags supplant
+  # the old namespaces/users grouping: membership in the tag is what enables
+  # this intra-group traffic.
   allow-to-self = builtins.map (x: {
     action = "accept";
     src = [ "tag:${x.name}" ];
@@ -127,15 +130,35 @@ in
   );
 
   networking.firewall = {
+    # NOTE: grpcPort (50443) is deliberately NOT opened here. headscale binds
+    # the gRPC listener to 127.0.0.1 only — upstream offers no TLS for it, and
+    # our chosen remote-admin path (headPlane >=0.8.1) drives the HTTP REST
+    # endpoint on :8080 exclusively, never gRPC. Opening the port would
+    # advertise a closed listener and invite casual exposure of an
+    # unencrypted control plane.
     allowedTCPPorts = [
       port
-      grpcPort
       metricsPort
     ];
     allowedUDPPorts = [
       port
       derpServerStunPort
     ];
+
+    # TODO(headscale-metrics-exposure): headscale serves its Prometheus
+    # metrics on :9090 with no authentication or TLS, and this rule currently
+    # lets any routable source scrape them. A repo audit (common/, modules/
+    # alloy|prometheus|grafana/, tofu configs, hosts/magikarp) found no
+    # existing trusted-monitoring/admin CIDR constant or VLAN-aware firewall
+    # helper to restrict ingress against: common/topology.nix derives
+    # per-VLAN cidrv4 values (headscale VLAN 25 => 192.168.25.0/24) but
+    # nothing consumes them in firewall rules, and alloy scrapes only
+    # localhost exporters today (no headscale job), so tightening the source
+    # now would mean guessing a subnet and potentially breaking future
+    # collectors. Deliberately left as-is; follow-up: introduce a trusted
+    # management-network CIDR in common config, then scope this rule via an
+    # nftables/iptables extraConfig snippet. Until then, do not expose this
+    # host beyond the trusted LAN.
   };
 
   services.headscale = {
@@ -184,6 +207,11 @@ in
         # There's a future in which we can bootstrap tailscale suitably to
         # simply consume DNS from a suitable node utilising blocky - but it's
         # still a work in progress.
+        #
+        # NOTE (future, no behaviour change today): if headPlane-managed DNS is
+        # ever adopted, records must move to `dns.extra_records_path` (a JSON
+        # file headscale watches) — headPlane only writes DNS through that
+        # path and treats inline extra_records as read-only.
         extra_records = lib.mkIf config.services.blocky.enable (
           lib.mapAttrsToList (name: value: {
             inherit name value;
@@ -192,7 +220,15 @@ in
         );
       };
 
-      metrics_listen_addr = "0.0.0.0:${builtins.toString metricsPort}";
+      # Bind choices are deliberate — do not flip these open casually:
+      # - grpc_listen_addr stays on 127.0.0.1: upstream headscale has no TLS
+      #   support for the gRPC listener, so remote gRPC (CLI-over-TCP) is
+      #   unsupported/unencrypted; the sanctioned remote-admin path is the REST
+      #   API on :8080 (used by headPlane) or the local unix socket.
+      # - metrics_listen_addr is 0.0.0.0 pending the trusted-source scoping
+      #   described by the TODO in networking.firewall above; revisit both
+      #   together with that follow-up.
+      metrics_listen_addr = "127.0.0.1:${builtins.toString metricsPort}";
       grpc_listen_addr = "127.0.0.1:${builtins.toString grpcPort}";
     };
   };
