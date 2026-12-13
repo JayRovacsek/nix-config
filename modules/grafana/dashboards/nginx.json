@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "nginx access-log analytics from the Alloy nginx-access Loki job. The JSON fields (status, method, uri, remote_addr, server_name, http_user_agent, request_time, body_bytes_sent) stay in the log line and are parsed at query time with `| json`; the ingestion pipeline promotes no labels. The separate nginx prometheus exporter (job=\"nginx\", Prometheus datasource PBFA97CFB590B2093) is intentionally out of scope here.",
+  "description": "nginx access-log analytics from the Alloy nginx-access Loki job. The JSON fields (status, method, uri, remote_addr, server_name, http_user_agent, request_time, body_bytes_sent) stay in the log line and are parsed at query time with `| json`; the ingestion pipeline promotes no labels. The separate nginx prometheus exporter (job=\"nginx\", Prometheus datasource PBFA97CFB590B2093) is intentionally out of scope here. Client-IP classification regex (anchored on 169[.]254) is deliberately duplicated across the two stat panels and the two top-client tables; it contains no backslash escapes (dots are [.]) so Loki's LogQL parser accepts it verbatim. Update all four occurrences together.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -23,25 +23,47 @@
   "panels": [
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
       "id": 1,
       "panels": [],
       "title": "Overview",
       "type": "row"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
       "description": "Sum of body_bytes_sent across all requests in view.",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
           "unit": "decbytes"
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 1
+      },
       "id": 2,
       "options": {
         "colorMode": "value",
@@ -58,7 +80,10 @@
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
           "expr": "sum(sum_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap body_bytes_sent [$__range]))",
           "instant": true,
@@ -71,18 +96,35 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
       "description": "Total number of access-log requests in view.",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
           "unit": "short"
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 1
+      },
       "id": 3,
       "options": {
         "colorMode": "value",
@@ -99,7 +141,10 @@
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
           "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range]))",
           "instant": true,
@@ -112,18 +157,35 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
       "description": "Distinct client IP addresses (remote_addr) seen in view.",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
           "unit": "short"
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 1
+      },
       "id": 4,
       "options": {
         "colorMode": "value",
@@ -140,7 +202,10 @@
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
           "expr": "count(count by (remote_addr) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
           "instant": true,
@@ -154,18 +219,28 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
       "id": 5,
       "panels": [],
       "title": "Traffic",
       "type": "row"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
       "description": "Request rate grouped by HTTP method.",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "palette-classic" },
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "axisBorderShow": false,
             "axisCenteredZero": false,
@@ -176,23 +251,46 @@
             "drawStyle": "line",
             "fillOpacity": 8,
             "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineInterpolation": "linear",
             "lineWidth": 1,
             "pointSize": 5,
-            "scaleDistribution": { "type": "linear" },
+            "scaleDistribution": {
+              "type": "linear"
+            },
             "showPoints": "never",
             "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
           },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
           "unit": "short"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 16, "x": 0, "y": 6 },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 0,
+        "y": 6
+      },
       "id": 6,
       "options": {
         "legend": {
@@ -201,12 +299,18 @@
           "placement": "bottom",
           "showLegend": true
         },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
           "expr": "sum by (method) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__interval]))",
           "legendFormat": "{{method}}",
@@ -218,20 +322,34 @@
       "type": "timeseries"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
       "description": "Share of requests per HTTP status code over the selected range.",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "palette-classic" },
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
-            "hideFrom": { "legend": false, "tooltip": false, "viz": false }
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
           },
           "mappings": [],
           "unit": "short"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 6 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 6
+      },
       "id": 7,
       "options": {
         "displayLabels": ["percent"],
@@ -246,12 +364,18 @@
           "fields": "",
           "values": false
         },
-        "tooltip": { "mode": "single", "sort": "none" }
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
           "expr": "sum by (status) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range]))",
           "instant": true,
@@ -264,20 +388,34 @@
       "type": "piechart"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
-      "description": "Share of requests collapsed into HTTP status classes (2xx/3xx/4xx/5xx) via a regex filter on the parsed status field.",
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "description": "Share of requests collapsed into HTTP status classes (2xx/3xx/4xx/5xx and Other) via anchored regex filters on the parsed status field. Other collects every status outside 2xx-5xx, including records where the status field is missing or unparsable (their empty value fails the positive matchers and passes the negated one).",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "palette-classic" },
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
-            "hideFrom": { "legend": false, "tooltip": false, "viz": false }
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
           },
           "mappings": [],
           "unit": "short"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 14 },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
       "id": 13,
       "options": {
         "displayLabels": ["percent"],
@@ -292,45 +430,72 @@
           "fields": "",
           "values": false
         },
-        "tooltip": { "mode": "single", "sort": "none" }
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"2..\" [$__range])), \"status_class\", \"2xx\", \"\", \"\")",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status =~ \"^2[0-9]{2}$\" [$__range]))",
           "instant": true,
-          "legendFormat": "{{status_class}}",
+          "legendFormat": "2xx",
           "range": false,
           "refId": "A"
         },
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"3..\" [$__range])), \"status_class\", \"3xx\", \"\", \"\")",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status =~ \"^3[0-9]{2}$\" [$__range]))",
           "instant": true,
-          "legendFormat": "{{status_class}}",
+          "legendFormat": "3xx",
           "range": false,
           "refId": "B"
         },
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"4..\" [$__range])), \"status_class\", \"4xx\", \"\", \"\")",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status =~ \"^4[0-9]{2}$\" [$__range]))",
           "instant": true,
-          "legendFormat": "{{status_class}}",
+          "legendFormat": "4xx",
           "range": false,
           "refId": "C"
         },
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
-          "expr": "label_replace(sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status=~\"5..\" [$__range])), \"status_class\", \"5xx\", \"\", \"\")",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status =~ \"^5[0-9]{2}$\" [$__range]))",
           "instant": true,
-          "legendFormat": "{{status_class}}",
+          "legendFormat": "5xx",
           "range": false,
           "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | status !~ \"^[2-5][0-9]{2}$\" [$__range]))",
+          "instant": true,
+          "legendFormat": "Other",
+          "range": false,
+          "refId": "E"
         }
       ],
       "title": "Status class breakdown",
@@ -338,38 +503,78 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
       "id": 8,
       "panels": [],
       "title": "Top",
       "type": "row"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
       "description": "Top 10 requested URIs by request count.",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "custom": {
             "align": "auto",
-            "cellOptions": { "type": "auto" },
+            "cellOptions": {
+              "type": "auto"
+            },
             "inspect": false
           },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          }
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Value" },
-            "properties": [{ "id": "custom.width", "value": 120 }]
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Time" },
-            "properties": [{ "id": "custom.hidden", "value": true }]
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 23 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 23
+      },
       "id": 9,
       "options": {
         "cellHeight": "sm",
@@ -380,12 +585,20 @@
           "show": false
         },
         "showHeader": true,
-        "sortBy": [{ "displayName": "Value", "desc": true }]
+        "sortBy": [
+          {
+            "displayName": "Value",
+            "desc": true
+          }
+        ]
       },
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
           "expr": "topk(10, sum by (uri) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
           "format": "table",
@@ -399,31 +612,66 @@
       "type": "table"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
       "description": "Top 10 user agents by request count. Derived from the raw http_user_agent field (no UA parsing).",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "custom": {
             "align": "auto",
-            "cellOptions": { "type": "auto" },
+            "cellOptions": {
+              "type": "auto"
+            },
             "inspect": false
           },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          }
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Value" },
-            "properties": [{ "id": "custom.width", "value": 120 }]
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Time" },
-            "properties": [{ "id": "custom.hidden", "value": true }]
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 23 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 23
+      },
       "id": 10,
       "options": {
         "cellHeight": "sm",
@@ -434,12 +682,20 @@
           "show": false
         },
         "showHeader": true,
-        "sortBy": [{ "displayName": "Value", "desc": true }]
+        "sortBy": [
+          {
+            "displayName": "Value",
+            "desc": true
+          }
+        ]
       },
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
           "expr": "topk(10, sum by (http_user_agent) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
           "format": "table",
@@ -454,39 +710,201 @@
         {
           "id": "sort",
           "options": {
-            "fields": [{ "name": "Value", "reverse": true }]
+            "fields": [
+              {
+                "name": "Value",
+                "reverse": true
+              }
+            ]
           }
         }
       ],
       "type": "table"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
-      "description": "Top 10 client IP addresses (remote_addr) by request count.",
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "description": "Requests from client IPs in internal scope (RFC1918 private ranges, loopback, CGNAT 100.64/10, link-local, and IPv6 ::1/ULA/link-local). Static scope; always computed.",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "id": 14,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "10.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | remote_addr =~ \"^(?:10[.].*|127[.].*|169[.]254[.].*|100[.](?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.].*|172[.](?:1[6-9]|2[0-9]|3[01])[.].*|192[.]168[.].*|::1.*|[fF][cCdD][0-9a-fA-F]{2}:.*|[fF][eE][89aAbB][0-9a-fA-F]*:.*)\" [$__range]))",
+          "instant": true,
+          "legendFormat": "requests",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Internal requests",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "description": "Requests from client IPs outside internal scope (negation of the same classification regex as the internal panels, so internal + external is an exact partition: records with no parsable remote_addr count here). Static scope; always computed.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "id": 15,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "10.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | remote_addr !~ \"^(?:10[.].*|127[.].*|169[.]254[.].*|100[.](?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.].*|172[.](?:1[6-9]|2[0-9]|3[01])[.].*|192[.]168[.].*|::1.*|[fF][cCdD][0-9a-fA-F]{2}:.*|[fF][eE][89aAbB][0-9a-fA-F]*:.*)\" [$__range]))",
+          "instant": true,
+          "legendFormat": "requests",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "External requests",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "description": "Top 10 internal client IPs (remote_addr) by request count. Internal scope: RFC1918 (10/8, 172.16/12, 192.168/16), loopback 127/8, CGNAT 100.64/10, link-local 169.254/16, IPv6 ::1, ULA fc00::/7, link-local fe80::/10.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
           "custom": {
             "align": "auto",
-            "cellOptions": { "type": "auto" },
+            "cellOptions": {
+              "type": "auto"
+            },
             "inspect": false
           },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          }
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Value" },
-            "properties": [{ "id": "custom.width", "value": 120 }]
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Time" },
-            "properties": [{ "id": "custom.hidden", "value": true }]
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 31 },
-      "id": 11,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "id": 16,
       "options": {
         "cellHeight": "sm",
         "footer": {
@@ -496,14 +914,22 @@
           "show": false
         },
         "showHeader": true,
-        "sortBy": [{ "displayName": "Value", "desc": true }]
+        "sortBy": [
+          {
+            "displayName": "Value",
+            "desc": true
+          }
+        ]
       },
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
-          "expr": "topk(10, sum by (remote_addr) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" [$__range])))",
+          "expr": "topk(10, sum by (remote_addr) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | remote_addr =~ \"^(?:10[.].*|127[.].*|169[.]254[.].*|100[.](?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.].*|172[.](?:1[6-9]|2[0-9]|3[01])[.].*|192[.]168[.].*|::1.*|[fF][cCdD][0-9a-fA-F]{2}:.*|[fF][eE][89aAbB][0-9a-fA-F]*:.*)\" [$__range])))",
           "format": "table",
           "instant": true,
           "legendFormat": "__auto",
@@ -511,89 +937,105 @@
           "refId": "A"
         }
       ],
-      "title": "Top client IPs",
-      "transformations": [
-        {
-          "id": "sort",
-          "options": {
-            "fields": [{ "name": "Value", "reverse": true }]
-          }
-        }
-      ],
+      "title": "Top internal client IPs",
       "type": "table"
     },
     {
-      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
-      "description": "Request latency percentiles (seconds) computed with quantile_over_time on the unwrapped request_time field.",
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "description": "Top 10 external client IPs (remote_addr) by request count: negation of the internal classification (records with no parsable remote_addr count here, so internal + external is an exact partition).",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "palette-classic" },
+          "color": {
+            "mode": "thresholds"
+          },
           "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 8,
-            "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": { "type": "linear" },
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
           },
           "mappings": [],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
-          "unit": "s"
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 31 },
-      "id": 12,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      },
+      "id": 17,
       "options": {
-        "legend": {
-          "calcs": ["max"],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": ["sum"],
+          "show": false
         },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Value",
+            "desc": true
+          }
+        ]
       },
       "pluginVersion": "10.4.0",
       "targets": [
         {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
           "editorMode": "code",
-          "expr": "label_replace(quantile_over_time(0.5, {job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p50\", \"\", \"\")",
-          "legendFormat": "{{quantile}}",
-          "range": true,
+          "expr": "topk(10, sum by (remote_addr) (count_over_time({job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | remote_addr !~ \"^(?:10[.].*|127[.].*|169[.]254[.].*|100[.](?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.].*|172[.](?:1[6-9]|2[0-9]|3[01])[.].*|192[.]168[.].*|::1.*|[fF][cCdD][0-9a-fA-F]{2}:.*|[fF][eE][89aAbB][0-9a-fA-F]*:.*)\" [$__range])))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
           "refId": "A"
-        },
-        {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
-          "editorMode": "code",
-          "expr": "label_replace(quantile_over_time(0.95, {job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p95\", \"\", \"\")",
-          "legendFormat": "{{quantile}}",
-          "range": true,
-          "refId": "B"
-        },
-        {
-          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
-          "editorMode": "code",
-          "expr": "label_replace(quantile_over_time(0.99, {job=\"nginx-access\", host=~\"$host\"} | json | server_name=~\"$server_name\" | unwrap request_time [$__interval]), \"quantile\", \"p99\", \"\", \"\")",
-          "legendFormat": "{{quantile}}",
-          "range": true,
-          "refId": "C"
         }
       ],
-      "title": "Request time percentiles (p50/p95/p99)",
-      "type": "timeseries"
+      "title": "Top external client IPs",
+      "type": "table"
     }
   ],
   "refresh": "",
@@ -603,7 +1045,11 @@
     "list": [
       {
         "allValue": ".*",
-        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        },
         "hide": 0,
         "includeAll": true,
         "label": "Server name",
@@ -702,8 +1148,15 @@
       },
       {
         "allValue": ".*",
-        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
-        "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        },
+        "datasource": {
+          "type": "loki",
+          "uid": "P8E80F9AEF21F6940"
+        },
         "hide": 0,
         "includeAll": true,
         "label": "Host",
@@ -740,6 +1193,6 @@
   "timezone": "browser",
   "title": "Nginx Access Logs",
   "uid": "nginx-access",
-  "version": 1,
+  "version": 4,
   "weekStart": ""
 }
