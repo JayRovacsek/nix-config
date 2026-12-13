@@ -123,6 +123,16 @@
       url = "git+https://git.lix.systems/lix-project/lix?ref=refs/tags/2.96.0";
     };
 
+    # Upstream has no tagged releases, so we pin to a commit SHA rather than
+    # track the moving main branch. Kept between lix and nixbot to mirror the
+    # historical (pre-c8ca3184) wiring, which only followed nixpkgs.
+    microvm = {
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+      };
+      url = "github:microvm-nix/microvm.nix/b3d2faec8b67921d5ddbd424c52bef040f5d17d7";
+    };
+
     nixbot = {
       inputs.nixpkgs.follows = "nixpkgs";
       url = "github:Mic92/nixbot";
