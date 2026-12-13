@@ -5,6 +5,16 @@ _: {
     "x86_64-linux"
   ];
 
+  # Shared host inventory (Phase 3 guest backend abstraction, plan §3/§7).
+  # Fleet guests DECLARE their execution backend with
+  #   backend = "container" | "microvm";
+  # entries WITHOUT a backend attribute join no host fleet (the rest of this
+  # attrset describes standalone hardware/services). Guests may also declare
+  #   memoryMb = <positive int>;
+  # an optional microvm RAM sizing hint that feeds the microvm-host adapter's
+  # sizing seam and is reconciled against the guest's container.memoryMax cap
+  # at eval time. Declaration order of the entries is load-bearing (host
+  # adapters fold tmpfiles rules over it) — do not reorder.
   hosts = {
     alakazam = {
       hostname = "alakazam";
@@ -18,6 +28,7 @@ _: {
       shares = [ ];
     };
     bellsprout = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -67,6 +78,7 @@ _: {
       shares = [ ];
     };
     clefairy = {
+      backend = "container";
       container = {
         cpuQuota = "300%";
         memoryMax = "3G";
@@ -115,6 +127,7 @@ _: {
       shares = [ ];
     };
     goldeen = {
+      backend = "container";
       container = {
         # NVENC/CUDA passthrough mirrors nidoking: DeviceAllow opens the
         # container's cgroup gate; nspawn's private /dev exposes just API
@@ -242,6 +255,7 @@ _: {
       vlan = "media";
     };
     hoothoot = {
+      backend = "container";
       container = {
         cpuQuota = "100%";
         memoryMax = "1G";
@@ -269,6 +283,7 @@ _: {
       vlan = "notify";
     };
     igglybuff = {
+      backend = "container";
       container = {
         cpuQuota = "100%";
         memoryMax = "1G";
@@ -317,6 +332,7 @@ _: {
       shares = [ ];
     };
     machop = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -384,6 +400,7 @@ _: {
       shares = [ ];
     };
     mankey = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "8G";
@@ -413,6 +430,7 @@ _: {
       vlan = "download";
     };
     meowth = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -446,6 +464,7 @@ _: {
       shares = [ ];
     };
     mr-mime = {
+      backend = "container";
       container = {
         cpuQuota = "300%";
         memoryMax = "8G";
@@ -487,6 +506,7 @@ _: {
       vlan = "log";
     };
     natu = {
+      backend = "container";
       container = {
         cpuQuota = "100%";
         memoryMax = "1G";
@@ -503,6 +523,7 @@ _: {
       vlan = "r-proxy";
     };
     nidoking = {
+      backend = "container";
       container = {
         # NVENC/CUDA needs the full driver device set, not just nvidia0:
         # libcuda opens nvidiactl and nvidia-uvm before touching the GPU
@@ -612,6 +633,7 @@ _: {
       vlan = "nextcloud";
     };
     nidorina = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "3G";
@@ -642,6 +664,7 @@ _: {
       vlan = "r-proxy";
     };
     nidorino = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "3G";
@@ -669,6 +692,7 @@ _: {
       vlan = "auth";
     };
     oddish = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -728,6 +752,7 @@ _: {
       shares = [ ];
     };
     poliwag = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -767,6 +792,7 @@ _: {
       vlan = "download";
     };
     porygon = {
+      backend = "container";
       container = {
         cpuQuota = "600%";
         extraFlags = [
@@ -840,6 +866,7 @@ _: {
       vlan = "game";
     };
     slowpoke = {
+      backend = "container";
       container = {
         cpuQuota = "300%";
         memoryMax = "3G";
@@ -856,6 +883,7 @@ _: {
       vlan = "download";
     };
     staryu = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -879,6 +907,7 @@ _: {
       vlan = "r-proxy";
     };
     tentacruel = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -963,6 +992,7 @@ _: {
       shares = [ ];
     };
     weezing = {
+      backend = "container";
       container = {
         # NVENC/CUDA passthrough mirrors goldeen/nidoking: DeviceAllow opens
         # the container's cgroup gate; nspawn's private /dev exposes just API
