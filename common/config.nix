@@ -1034,8 +1034,9 @@ _: {
             mountPoint = "/run/opengl-driver";
           };
         };
-        # D4 RESOLVED: no cpuQuota/memoryMax at bring-up (owner gate decision);
+        # Owner decision (2026-12-13 gate): no cpuQuota/memoryMax at bring-up;
         # revisit only if UAT/post-deploy measurement shows starvation on dragonite.
+        # Authority: docs/superpowers/plans/2026-12-13-tdarr-controller-worker-split.md §D4.
       };
       hostname = "weezing";
       # Projection in hosts/dragonite/containers.nix inherits macAddress,
@@ -1449,7 +1450,7 @@ _: {
       };
     };
     tdarr = {
-      # D6 RESOLVED: LAN-trust bring-up; flip + secrets wiring later
+      # Owner decision (2026-12-13 gate): LAN-trust bring-up; Authelia flip later per plan §D6.
       authelia = false;
       ipv4 = "192.168.50.3"; # equals weezing container ips.address
       port = 8266; # API (upstream default serverPort)
