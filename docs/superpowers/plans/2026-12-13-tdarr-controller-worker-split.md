@@ -63,16 +63,20 @@ Dependency order matters: flows assets (Task 3) exist before the controller modu
 
 ### Task 0: Workspace Hygiene
 
+> **Completion note (Task 8 handover):** workspace hygiene was delivered by orchestration via
+> isolated-worktree setup — a dedicated `git worktree` off the ratified plan, with the baseline
+> expectation (only the known recon diff) verified at creation; steps ticked as satisfied.
+
 **Files:**
 - Inspect: `modules/tdarr/default.nix` (currently modified vs HEAD — whitespace-only diff per recon)
 - Delete: `modules/tdarr-node/` empty directory is intentionally **kept** and filled in Task 6 (resolves the dangling `nixosModules.tdarr-node` trap instead of deleting the name)
 
-- [ ] **Step 1: Record baseline state**
+- [x] **Step 1: Record baseline state**
 
 Run: `git status --porcelain` and `git --no-pager diff -- modules/tdarr/`
 Expected: only the known whitespace diff on `modules/tdarr/default.nix`; nothing else unexpected. If unrelated dirty files appear, STOP and ask the owner before proceeding.
 
-- [ ] **Step 2: Preserve the legacy file intentionally**
+- [x] **Step 2: Preserve the legacy file intentionally**
 
 The whole file is replaced in Task 5; the pre-existing whitespace diff is moot. Commit nothing here — proceed directly once Step 1 is clean. (If the owner prefers a preservation commit of the legacy state first, use: `git add modules/tdarr && git commit` with message `chore(tdarr): snapshot legacy module before controller/worker rewrite` — @git-commit skill.)
 
@@ -83,9 +87,9 @@ The whole file is replaced in Task 5; the pre-existing whitespace diff is moot. 
 **Files:**
 - Modify: `common/config.nix` — add `hosts.weezing` (alphabetical position after the last `s*` host entry; anchor search: `rg -n '^    tentacruel|^    staryu' common/config.nix`) and `services.tdarr` (alphabetical among `services` entries; anchor: `rg -n '^    staryu = |^    tentacruel = ' common/config.nix` inside the services attrset)
 
-- [ ] **Step 1: Audit D1/D2/D3 via the Decision Register commands; select concrete values**
+- [x] **Step 1: Audit D1/D2/D3 via the Decision Register commands; select concrete values**
 
-- [ ] **Step 2: Add the party host record**
+- [x] **Step 2: Add the party host record**
 
 Mirror goldeen (`common/config.nix:117-243`) — GPU device block copied **verbatim** (seven `allowedDevices` + bindMounts incl. ro `opengl-driver`), plus:
 
@@ -121,7 +125,7 @@ Mirror goldeen (`common/config.nix:117-243`) — GPU device block copied **verba
 
 `/var/lib/tdarr` as a share is what survives the ephemeral rootfs: upstream tmpfiles/`StateDirectory` rules create it idempotently inside the guest, but only this bind mount makes server state, node configs and seeded flows persist across reboots. Shares are real write-through bind mounts (no CoW), so transcodes written into `/srv/movies` land on the host dataset directly.
 
-- [ ] **Step 3: Add the service record**
+- [x] **Step 3: Add the service record**
 
 ```nix
     tdarr = {
@@ -143,12 +147,12 @@ Mirror goldeen (`common/config.nix:117-243`) — GPU device block copied **verba
 
 Additionally record the web UI port using the repo's multi-port precedent (jellyfin uses `https-port`): add `webui-port = 8265;`. Confirm no schema consumer rejects extra keys — none observed; the only hard consumers are `lib/nginx.nix` (`protocol/ipv4/port` stitched by host files), `modules/blocky` (host `ips`), and `hosts/nidorino/authelia.nix` (presence+truthiness of `authelia`).
 
-- [ ] **Step 4: Verify `media` VLAN exists and eval parses**
+- [x] **Step 4: Verify `media` VLAN exists and eval parses**
 
 Run: `rg -n 'name = "media"' common/config.nix` — expect the networks entry (tag 50, ~`:1009-1012`).
 Run: `nix-instantiate --parse common/config.nix` — expect silent success (exit 0).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `git add common/config.nix && git commit` — message as executed: `feat(common): add weezing party host and tdarr service records` (scope corrected from the original `feat(inventory)` draft to a conform-whitelisted value; @git-commit skill).
 
@@ -159,7 +163,7 @@ Run: `nix-instantiate --parse common/config.nix` — expect silent success (exit
 **Files:**
 - Modify: `linux/default.nix` (containers section ~`:66-87`; goldeen line at `:68` is the template)
 
-- [ ] **Step 1: Add the weezing definition**
+- [x] **Step 1: Add the weezing definition**
 
 ```nix
   # Tdarr controller+worker guest: CUDA base mirrors goldeen — NVENC AV1
@@ -169,11 +173,11 @@ Run: `nix-instantiate --parse common/config.nix` — expect silent success (exit
 
 Place adjacent to goldeen with the explanatory comment (keeps CUDA-base guests grouped; avoids guessing the file's global ordering rule).
 
-- [ ] **Step 2: Syntax gate**
+- [x] **Step 2: Syntax gate**
 
 Run: `nix-instantiate --parse linux/default.nix` — expect exit 0.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 Message as executed: `feat(linux): register weezing container output` (scope corrected from the original `feat(hosts)` draft to a conform-whitelisted value).
 
@@ -185,11 +189,11 @@ Message as executed: `feat(linux): register weezing container output` (scope cor
 - Create: `modules/tdarr/flows/README.md`
 - Create: `modules/tdarr/flows/av1-policy.json`
 
-- [ ] **Step 1: Write the operator checklist**
+- [x] **Step 1: Write the operator checklist**
 
 `README.md` content requirements (EN-AU): explain that Tdarr FlowTemplates live in the server DB and are authored in the web UI; the repo seeds *policy inputs*, not live templates. Provide a per-library-root checklist with neutral, source-verifiable settings: (1) precondition/filter — skip when video codec is already `av1`; (2) skip when source bitrate is below a floor (re-encoding gains nothing and can enlarge files — the "aware of the likelihood of saving vs not" rule); (3) encode stage — SVT-AV1 software presets tiered by library (`movies`/`tv` crf placeholders marked *tune after first UAT pass*), audio stream copy default; (4) post-encode size verification; (5) delete original **only after** a confidence window — default OFF, flip per library once trusted. Cross-reference the JSON fields to the UI settings they inform.
 
-- [ ] **Step 2: Write the policy constants file**
+- [x] **Step 2: Write the policy constants file**
 
 ```json
 {
@@ -208,11 +212,11 @@ Message as executed: `feat(linux): register weezing container output` (scope cor
 
 D12 RESOLVED at the owner gate: crf 24 (movies) / 26 (tv) accepted as PROVISIONAL — the README must mark them "tune after first UAT transcode batch". `minSavingPercentBeforeSwap: 10` likewise provisional.
 
-- [ ] **Step 3: Validate JSON**
+- [x] **Step 3: Validate JSON**
 
 Run: `jq -e . modules/tdarr/flows/av1-policy.json >/dev/null && echo OK` — expect `OK`.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 Message: `feat(modules): seed AV1 pipeline policy assets and operator checklist` (scope corrected to a conform-whitelisted value; `tdarr` is not an allowed scope).
 
@@ -225,7 +229,7 @@ Message: `feat(modules): seed AV1 pipeline policy assets and operator checklist`
 
 Pattern source: `options/modules/jellyfin/default.nix` (inventory-fed defaults at `:22-34`; config gated on Linux + enable). Deadnix guard: every declared option must be consumed by Task 5/6 modules — no speculative knobs.
 
-- [ ] **Step 1: Declare the façade**
+- [x] **Step 1: Declare the façade**
 
 ```nix
 { config, lib, pkgs, self, ... }:
@@ -318,11 +322,11 @@ in
 }
 ```
 
-- [ ] **Step 2: Syntax + format gates**
+- [x] **Step 2: Syntax + format gates**
 
 Run: `nix-instantiate --parse options/modules/tdarr/default.nix`; then `nix fmt options/modules/tdarr/` (or let the pre-commit nixfmt hook normalise on commit).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 Message: `feat(options): declare tdarr role/preset/policy façade`.
 
@@ -335,7 +339,7 @@ Message: `feat(options): declare tdarr role/preset/policy façade`.
 
 Delete wholesale: oci-container block, `lib.docker`/`lib.users` helper usage, hardcoded PUID/PGID 974/10002, `/transcode` mount, flat `healthcheckGPU/transcodeGPU` node options (shape proven incompatible with the pin), explicit firewall ports (upstream `openFirewall` handles them), and the erroneous native `services.tdarr` block.
 
-- [ ] **Step 1: Write the replacement**
+- [x] **Step 1: Write the replacement**
 
 ```nix
 { config, lib, pkgs, self, ... }:
@@ -426,15 +430,15 @@ Implementation notes:
 - **Base-config duplication is intentional and merge-safe:** `modules/tdarr-node` repeats `user`/`group`/`dataDir`/`libraryDir` under `lib.mkDefault` so the controller's plain assignments win on colocated hosts (scalar equality + mkDefault priority avoid both conflict errors AND `listOf` concatenation duplicates), while a standalone worker importing only the node module still resolves working values.
 - Deadnix guard: every façade option (`role`, `webuiPort`, `workerPreset`, `serverUrl`, `localNodeId`, `av1.policyFile`) is consumed by Tasks 5–6; add nothing speculative.
 
-- [ ] **Step 2: Wire conditional worker inclusion**
+- [x] **Step 2: Wire conditional worker inclusion**
 
 `modules/tdarr` imports `self.nixosModules.tdarr-node` unconditionally (as drafted); the worker module itself self-gates on `role != "controller"`. Alternative considered and rejected: `mkIf` around the import inside the host file — rejected because it leaks composition knowledge into every consuming host (violates DRY/house wrapper pattern).
 
-- [ ] **Step 3: Syntax gate**
+- [x] **Step 3: Syntax gate**
 
 Run: `nix-instantiate --parse modules/tdarr/default.nix` — expect exit 0. Fix any accidental duplicate-attribute errors surfaced here (they are compile-time in Nix).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 Message: `feat(modules): rewrite module as controller with GPU escapes and policy seeds` (scope corrected to a conform-whitelisted value).
 
@@ -447,7 +451,7 @@ Message: `feat(modules): rewrite module as controller with GPU escapes and polic
 
 Must be **standalone**: a bare-metal worker (future missingno) imports ONLY this module — upstream option declarations arrive via nixpkgs `module-list.nix` automatically, and the bespoke façade rides along via its own import (double-import safety proven by the jellyfin precedent; see snippet).
 
-- [ ] **Step 1: Write the module**
+- [x] **Step 1: Write the module**
 
 ```nix
 { config, lib, pkgs, self, ... }:
@@ -531,11 +535,11 @@ Notes:
 - Use explicit `name = value;` assignments wherever the option key differs from the let-binding identifier. Case sensitivity bites here: upstream options are `serverIP`/`serverPort` while the derivations are named `serverIp`/`serverPort` — write `serverIP = serverIp;` explicitly. Plain `inherit workers;` remains valid (names coincide).
 - If a future remote-client host lives outside the weezing inventory record, set `services.tdarr.serverUrl` per-host; nothing else changes because the derivation runs off the effective URL.
 
-- [ ] **Step 2: Syntax gate**
+- [x] **Step 2: Syntax gate**
 
 Run: `nix-instantiate --parse modules/tdarr-node/default.nix` — expect exit 0.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 Message: `feat(modules): add standalone worker module consuming inventory defaults` (scope corrected to a conform-whitelisted value).
 
@@ -547,7 +551,7 @@ Message: `feat(modules): add standalone worker module consuming inventory defaul
 - Create: `hosts/weezing/default.nix`
 - Modify: `hosts/dragonite/containers.nix:121-141` — append `"weezing"` to `partyMembers` (alphabetical tail after `"tentacruel"`)
 
-- [ ] **Step 1: Write the guest host file**
+- [x] **Step 1: Write the guest host file**
 
 Mirror `hosts/goldeen/default.nix` minimal-set (dropping jellyfin-era extras we do not need yet — agenix/alloy/nix-topology can be added when secrets/metrics wiring lands; time+timesyncd kept for scheduler integrity):
 
@@ -586,28 +590,28 @@ Mirror `hosts/goldeen/default.nix` minimal-set (dropping jellyfin-era extras we 
 
 (`container-guest` provides the guest shim incl. stateBindMounts + networkd DHCP; required for party semantics.)
 
-- [ ] **Step 2: Append to partyMembers**
+- [x] **Step 2: Append to partyMembers**
 
 Insert `"weezing"` after `"tentacruel"` in `hosts/dragonite/containers.nix:140`. The projection inherits `macAddress`, `vlan`, `shares` unconditionally — Task 1 guarantees all three exist.
 
-- [ ] **Step 3: Lightweight option/type gate (fast feedback before the heavy build)**
+- [x] **Step 3: Lightweight option/type gate (fast feedback before the heavy build)**
 
 Run: `nix eval --raw .#nixosConfigurations.weezing.config.services.tdarr.role` — expect `both`.
 Run: `nix eval --raw .#nixosConfigurations.weezing.config.services.tdarr.nodes.local.type` — expect `mapped`.
 Run: `nix eval .#nixosConfigurations.weezing.config.systemd.tmpfiles.rules` — expect the two flows rules, with the `C` row's column shape EXACTLY matching `hosts/dragonite/containers.nix:89` (`C <path> <mode> <user> <group> - - <src>`, two hyphens). A miscount fails silently at runtime — catch it here.
 Fix-forward any option-resolution errors (this gate specifically proves the upstream-auto-user vs inventory-user additive merge, the role→nodes gating logic, and the mkDefault base-merge semantics).
 
-- [ ] **Step 4: Full closure eval (definitive, offline — no hardware needed)**
+- [x] **Step 4: Full closure eval (definitive, offline — no hardware needed)**
 
 Run: `nix build --no-link .#nixosConfigurations.weezing.config.system.build.toplevel.drvPath`
 Expected: builds the guest system closure successfully (downloads/derivations aside, this catches: duplicate attribute clashes, missing imports through `self.nixosModules.tdarr-node`, tmpfiles string interpolations, agenix path typos surfacing as option errors, unfree acceptance).
 Note: first run may take a while; subsequent runs are incremental. If the closure build stalls on hydra-blocking derivations, fall back to `nix eval .#nixosConfigurations.weezing.config.systemd.services.tdarr-server.environment` + `…services.tdarr.nodes` inspections as a weaker-but-sufficient gate, and record the limitation in the handover notes. ⚠️ Ratification (Task 7): the `.drvPath` suffix form is UNBUILDABLE — Nix rejects the returned store path's flake context ("refers to a complete source and binary closure"). The sanctioned equivalent that fulfils the same obligation: `nix build --no-link .#nixosConfigurations.weezing.config.system.build.toplevel` (succeeded at Task 7: 69 derivations, tdarr 3.10.00 from cache.nixos-cuda.org, toplevel output present). Future gate authors: use the `toplevel` attribute or discard the string context first.
 
-- [ ] **Step 5: Repo lint/format gates**
+- [x] **Step 5: Repo lint/format gates**
 
 Run: `git add -A && nix flake check` (or the narrower pre-commit subset: `statix check` + `deadnix` + `nixfmt --check` over touched files) — expect clean; fix-forward per @nix-build-verification patterns. Beware deadnix trips on any façade option left unconsumed — prune rather than suppress.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Message: `feat(tree-wide): assemble weezing controller worker guest and join dragonite party` (spans `hosts/weezing/` + `hosts/dragonite/containers.nix`; scope corrected to a conform-whitelisted value).
 
@@ -634,6 +638,13 @@ Re-run Task 7 Steps 3–5 end to end on the final tree; confirm `git status` cle
 - [ ] **Step 3: Fleet deploy (manual, owner-executed, post-merge)**
 
 `nixos-rebuild switch` on dragonite (or whatever applies party containers), then: `systemctl status container@weezing`, `journalctl -u container@weezing -e`, confirm the tmpfiles `C` seed fired — on the HOST: `ls -l /var/lib/tdarr/flows/av1-policy.json` (visible directly because the share is a real bind mount), browse `http://<D1>:8265`, confirm the local node registers online, run a single-file transcode smoke test, verify output lands in `/srv/...` and original-delete behaviour matches policy defaults (OFF until trusted).
+
+**Handover completion (Task 8, 2026-12-13):** `hosts/weezing/README.md` created as the operator
+runbook (first-boot agenix-key prerequisites, deploy + smoke-test sequence, DHCP reservation,
+AV1 pipeline operation, auth-flip decision ladder, future-work backlog, verification-gate
+cheat-sheet incl. both Task 7 ratifications); Tasks 0–7 checkboxes ticked with ratification
+footnotes untouched; Step 1's deliverable landed in this runbook, Step 2's sweep evidence is
+committed alongside it, Step 3 (fleet deploy — owner-executed, post-merge) remains outstanding.
 
 ---
 
