@@ -146,6 +146,27 @@ let
   # only data directories are seeded. Nix iterates attrset keys in sorted
   # order, so the union above is construction-order independent; the G1 diff
   # pins the rendered values to the pre-refactor surface.
+  #
+  # ORDERING INVARIANT (Gate G1 review, finding 3 — comment-only by
+  # evidence): the predecessor iterated sorted attrNames of the bind-mount
+  # map; this reconstruction iterates partyCommonConfigs, i.e. inventory
+  # DECLARATION order, then per guest the merged mount attrset in sorted
+  # key order. The rendered d-rule sequence is nonetheless byte-identical
+  # to the predecessor's today, because on this Nix pin attrset iteration
+  # is deterministic, the fleet happens to be declared alphabetically
+  # (coinciding with sorted attrNames at the guest level), and the intra-
+  # guest order derives from sorted ATTRIBUTE names — G1 evidence: the
+  # 145-rule tmpfiles array is deep-equal pre/post extraction
+  # (.tmp/phase1b-notes.md, .tmp/equiv artefacts).
+  #
+  # Deliberately NOT wrapped in builtins.sort: tmpfiles rule ORDER is part
+  # of the observable surface (see the module header), and the emitted list
+  # is demonstrably NOT lexicographically sorted by path (paths are grouped
+  # per guest by attribute-name order — see .tmp/g1-baseline-tmpfiles.json,
+  # e.g. "d /agenix/…" before "d /srv/downloads"), so an explicit sort
+  # would reorder the rendered rules and drift the toplevel drvPath. Any
+  # future change to the roster or inventory declaration order must revisit
+  # this equivalence deliberately, with a rendered-output diff, not implicitly.
   # ---------------------------------------------------------------------------
 
   bindMountHostPaths =
@@ -226,6 +247,39 @@ let
 
   containerServiceLimits = guest-contract.service-limits-for (builtins.map (x: x.name) party);
 
+  # ---------------------------------------------------------------------------
+  # Machine-id policy sync guard (Gate G1 remediation 2)
+  #
+  # Host seeding mixes TWO sources of the machine id: contract-derived
+  # values (guest-contract.machine-id-of → /agenix/<id>/ directory naming,
+  # agenix-state-dir, state-host-paths) and the guest's RENDERED
+  # systemd.machineId (honoured by stateFilesFor above, with an md5(name)
+  # fallback). They agree exactly while guest-base's pin
+  # (md5 of hostname) is never overridden — but a silent override would
+  # desync the identity directory naming from the machine id actually
+  # seeded into the guest (.tmp/phase1b-notes.md caveat 1). Assert
+  # equality across the roster so such an override FAILS evaluation loudly
+  # (config assertion, not a warning) instead of mounting mismatched state
+  # at runtime. Cheap by construction: it reads the same fixed-point
+  # nested-config thunks the folds above already force, once per roster
+  # guest, with no added recursion depth.
+  # ---------------------------------------------------------------------------
+
+  machineIdSyncAssertions = builtins.map (
+    pokemon:
+    let
+      inherit (pokemon) name;
+      cfg = containerConfig name;
+      rendered = cfg.systemd.machineId or null;
+      renderedText = if rendered == null then "<unset>" else rendered;
+      contracted = guest-contract.machine-id-of name;
+    in
+    {
+      assertion = rendered == contracted;
+      message = "container-host: guest '${name}' renders systemd.machineId = ${renderedText}, which DISAGREES with the guest contract's machine-id-of '${contracted}'. The contract derives /agenix/<id>/ paths and state host paths from machine-id-of, while state seeding honours the rendered id; a guest overriding systemd.machineId desyncs the two. Remove the override, or migrate host seeding to the rendered id deliberately (see .tmp/phase1b-notes.md caveat 1).";
+    }
+  ) party;
+
   # Stale-veth cleanup: nixos-containers adds --network-veth when localMacAddress
   # is set, but its own preStart only deletes a stale vb-<name> when
   # hostAddress/localAddress are set (not for our hostBridge+macAddress config).
@@ -261,6 +315,11 @@ in
   };
 
   config = {
+    # G1 remediation 2: fail evaluation loudly if any roster guest's
+    # rendered systemd.machineId ever diverges from the contract's
+    # machine-id-of value (see the guard definition above).
+    assertions = machineIdSyncAssertions;
+
     # Composition order is part of the observable surface (G1 evidence):
     # three separate folds over the guest set, historical order.
     systemd = {
