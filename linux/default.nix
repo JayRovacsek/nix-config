@@ -66,6 +66,9 @@ in
   bellsprout = extend-host-as-container unstable-x86-base "bellsprout";
   clefairy = extend-host-as-container unstable-x86-base "clefairy";
   goldeen = extend-host-as-container unstable-x86-cuda-base "goldeen";
+  # Tdarr controller+worker guest: CUDA base mirrors goldeen — NVENC AV1
+  # transcodes need cudaSupport-enabled nixpkgs inside the guest.
+  weezing = extend-host-as-container unstable-x86-cuda-base "weezing";
   hoothoot = extend-host-as-container unstable-x86-base "hoothoot";
   igglybuff = extend-host-as-container unstable-x86-base "igglybuff";
   machop = extend-host-as-container unstable-x86-base "machop";
