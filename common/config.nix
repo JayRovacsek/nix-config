@@ -962,6 +962,113 @@ _: {
       isDnsServer = true;
       shares = [ ];
     };
+    weezing = {
+      container = {
+        # NVENC/CUDA passthrough mirrors goldeen/nidoking: DeviceAllow opens
+        # the container's cgroup gate; nspawn's private /dev exposes just API
+        # nodes, so each device is also bind-mounted via bindMounts below.
+        allowedDevices = [
+          {
+            modifier = "rwm";
+            node = "/dev/dri/card0";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/dri/renderD128";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia0";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidiactl";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm-tools";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-modeset";
+          }
+        ];
+        bindMounts = {
+          dri = {
+            hostPath = "/dev/dri";
+            isReadOnly = false;
+            mountPoint = "/dev/dri";
+          };
+          nvidia0 = {
+            hostPath = "/dev/nvidia0";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia0";
+          };
+          "nvidia-uvm" = {
+            hostPath = "/dev/nvidia-uvm";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm";
+          };
+          "nvidia-uvm-tools" = {
+            hostPath = "/dev/nvidia-uvm-tools";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm-tools";
+          };
+          nvidiactl = {
+            hostPath = "/dev/nvidiactl";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidiactl";
+          };
+          "nvidia-modeset" = {
+            hostPath = "/dev/nvidia-modeset";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-modeset";
+          };
+          "opengl-driver" = {
+            hostPath = "/run/opengl-driver";
+            isReadOnly = true;
+            mountPoint = "/run/opengl-driver";
+          };
+        };
+        # D4 RESOLVED: no cpuQuota/memoryMax at bring-up (owner gate decision);
+        # revisit only if UAT/post-deploy measurement shows starvation on dragonite.
+      };
+      hostname = "weezing";
+      # Projection in hosts/dragonite/containers.nix inherits macAddress,
+      # vlan and shares unconditionally — all three MUST be present.
+      ips = [
+        {
+          address = "192.168.50.3";
+          fqdn = "weezing.local";
+        }
+      ];
+      macAddress = "02:42:c0:a8:32:03";
+      shares = [
+        {
+          hostPath = "/srv/movies";
+          isReadOnly = false;
+          mountPoint = "/srv/movies";
+          name = "movies";
+        }
+        {
+          hostPath = "/srv/tv";
+          isReadOnly = false;
+          mountPoint = "/srv/tv";
+          name = "tv";
+        }
+        {
+          hostPath = "/var/lib/tdarr";
+          isReadOnly = false;
+          mountPoint = "/var/lib/tdarr";
+          name = "tdarr";
+        }
+      ];
+      vlan = "media";
+    };
     wigglytuff = {
       hostname = "wigglytuff";
       ips = [
@@ -1340,6 +1447,23 @@ _: {
           uid = 274;
         };
       };
+    };
+    tdarr = {
+      # D6 RESOLVED: LAN-trust bring-up; flip + secrets wiring later
+      authelia = false;
+      ipv4 = "192.168.50.3"; # equals weezing container ips.address
+      port = 8266; # API (upstream default serverPort)
+      protocol = "http";
+      subdomain = "tdarr";
+      users = {
+        tdarr = {
+          group = "media"; # servarr-suite precedent
+          isSystemUser = true;
+          name = "tdarr";
+          uid = 100;
+        };
+      };
+      webui-port = 8265;
     };
     telegraf = {
       output = {
