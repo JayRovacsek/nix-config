@@ -7,18 +7,21 @@
 # `microvm.vms.<name>` entries (upstream nixosModules.host machinery) and
 # emits every host-side artefact the guest fleet needs. Inventory-driven
 # backend SELECTION (a per-guest `backend` flag deciding which adapter's
-# roster a guest lands in) is a Phase 3 concern — the seam is exactly the
-# `guests` roster option, mirroring `container-host.guests`; the plan's
-# exactly-one-backend assertion belongs to that phase, not here.
+# roster a guest lands in) is a Phase 3 concern, and it landed THERE:
+# hosts/dragonite/containers.nix derives both adapters' rosters from the
+# inventory `backend` declarations and hosts the exactly-one-backend
+# assertions. The `guests` roster option remains this adapter's injection
+# seam (mirroring `container-host.guests`), unchanged.
 #
 # What this adapter does:
 #
 #   - imports the pinned upstream HOST module
 #     (self.inputs.microvm.nixosModules.host) and folds the roster into
 #     microvm.vms.<name> with autostart, per-guest memory sizing
-#     (microvm-host.memOverrides / defaultMem — the seam Phase 3's
-#     inventory `memoryMb` will feed; note the sizing knob at this pin is
-#     upstream's `microvm.mem`, the old `memSlotsMB` vocabulary does not
+#     (microvm-host.memOverrides / defaultMem — the seam consuming hosts
+#     feed from the inventory's `memoryMb` declarations; dragonite does,
+#     see hosts/dragonite/containers.nix — note the sizing knob at this pin
+#     is upstream's `microvm.mem`, the old `memSlotsMB` vocabulary does not
 #     exist here), the primary agenix identity injection, the host
 #     directory import and the microvm-guest wrapper, and
 #     nixpkgs.config parity (allowUnfree/cudaSupport) with the
@@ -55,6 +58,16 @@
 #     merges — a pre-merge assertion rejects any fragment-contributed key
 #     invading the adapter's reserved 40- lane, loud on collision, silent
 #     on a clean merge;
+#   - supports DELEGATING parent-VLAN emission
+#     (microvm-host.emitParentVlanAttachments, default true) for co-hosted
+#     mixed fleets: when container-host and microvm-host attach the SAME
+#     VLAN to the same parent on one host, the fragment's ++ accumulation
+#     duplicates the merged attachment list and the collision guard fires
+#     (predicted in .tmp/phase2-notes.md §seam item 5; unavoidable for any
+#     mixed fleet whose VLANs serve both backends). Setting the flag to
+#     false arranges the guard's sanctioned "exactly-one-adapter parent
+#     emission" resolution; parentCoverageAssertions below then fails
+#     loudly if the delegation leaves any roster VLAN unattached;
 #   - emits seed/tmpfiles + agenix rules FROM THE CONTRACT exactly as
 #     container-host does: rendered age.identityPaths via
 #     guest-contract.agenix-tmpfiles-rules, the triple-fold composition
@@ -176,12 +189,72 @@ let
   # ---------------------------------------------------------------------------
   # Per-guest memory sizing
   #
-  # The inventory has no memoryMb yet (Phase 3 adds it), so sizing stays
-  # overridable from host-local config: memOverrides wins per guest, else
-  # defaultMem. Feeds upstream's `microvm.mem` (megabytes) in the vms fold.
+  # The inventory carries an optional per-guest `memoryMb` hint (Phase 3);
+  # consuming hosts feed it through memOverrides (dragonite derives the
+  # overrides from the inventory), and sizing falls back to defaultMem per
+  # guest. Feeds upstream's `microvm.mem` (megabytes) in the vms fold.
   # ---------------------------------------------------------------------------
 
   sizeOf = name: config.microvm-host.memOverrides.${name} or config.microvm-host.defaultMem;
+
+  # ---------------------------------------------------------------------------
+  # Cap-vs-size reconciliation (G2 finding 1)
+  #
+  # The sizing seam can place a guest's qemu RAM allocation ABOVE the
+  # numeric container.memoryMax cap that the SAME guest's inventory entry
+  # declares: the payload would then run in a cgroup hard-capped below its
+  # allocated RAM (guaranteed OOM-kill under load). Reconcile loudly at
+  # eval instead of discovering it in production: parse caps of the
+  # "<digits><G|M>" shape (the systemd size-suffix vocabulary this repo
+  # uses; G expands to 1024 MiB) into MiB and assert effective size <= cap
+  # for every roster guest declaring BOTH. Absent or unparsable caps
+  # (weezing-style deliberately-unlimited guests declare none; odd shapes
+  # are not guessed) SKIP the reconciliation for that guest rather than
+  # failing blindly.
+  # ---------------------------------------------------------------------------
+
+  cap-mb-of =
+    name:
+    let
+      raw = (self.common.config.hosts.${name}.container or { }).memoryMax or null;
+      parsed = if raw == null then null else builtins.match "^([0-9]+)([GM])$" raw;
+      # Integer parsing WITHOUT builtins.parseInt / builtins.fromString —
+      # BOTH ABSENT at this nix combo (verified empirically via `builtins ?`
+      # probes, like lib.disjointList): fold characters through a literal
+      # digit table instead. The regex above guarantees [0-9]+ characters,
+      # so the lookup is total for every value reaching it.
+      digit-value = {
+        "0" = 0;
+        "1" = 1;
+        "2" = 2;
+        "3" = 3;
+        "4" = 4;
+        "5" = 5;
+        "6" = 6;
+        "7" = 7;
+        "8" = 8;
+        "9" = 9;
+      };
+      digits-to-int = ds: builtins.foldl' (acc: c: acc * 10 + digit-value.${c}) 0 ds;
+    in
+    if parsed == null then
+      null
+    else
+      (digits-to-int (lib.stringToCharacters (builtins.head parsed)))
+      * (if builtins.elemAt parsed 1 == "G" then 1024 else 1);
+
+  sizingReconciliationAssertions = builtins.map (
+    pokemon:
+    let
+      inherit (pokemon) name;
+      effective = sizeOf name;
+      capMb = cap-mb-of name;
+    in
+    {
+      assertion = capMb == null || effective <= capMb;
+      message = "microvm-host: guest '${name}' is sized at ${builtins.toString effective} MiB (microvm.mem, from memOverrides/defaultMem), which EXCEEDS its inventory container.memoryMax cap of ${builtins.toString capMb} MiB — the qemu payload would run in a cgroup hard-capped below its allocated RAM (guaranteed OOM-kill). Raise or remove the cap in common/config.nix, or lower memoryMb/memOverrides (or defaultMem) deliberately.";
+    }
+  ) party;
 
   # ---------------------------------------------------------------------------
   # State seeding (mirrors container-host's pkg-free-contract exceptions
@@ -361,8 +434,17 @@ let
   # fragment revision reaching into 40- would silently evict a tap join
   # (and vice versa). Fail loudly instead — silent on a clean merge, since
   # an assertion's message thunk is only formatted when the assertion is
-  # false.
-  fragmentNetworks = vlanBridgeNetDefs.mkVlanNetworks vlans parentUnit;
+  # false. With parent emission DELEGATED (emitParentVlanAttachments =
+  # false) the parent unit key is stripped from the bound set before it
+  # reaches the merge site; the 40- lane harvest is unaffected either way
+  # (the only removed key is the parent, 10- lane).
+  fragmentNetworksFull = vlanBridgeNetDefs.mkVlanNetworks vlans parentUnit;
+
+  fragmentNetworks =
+    if config.microvm-host.emitParentVlanAttachments then
+      fragmentNetworksFull
+    else
+      builtins.removeAttrs fragmentNetworksFull [ parentUnit ];
 
   tapLaneCollisions = builtins.filter (key: lib.hasPrefix "40-" key) (
     builtins.attrNames fragmentNetworks
@@ -380,6 +462,27 @@ let
     {
       assertion = tapLaneCollisions == [ ];
       message = "microvm-host: the shared vlan-bridges fragment contributed networkd unit key(s) ${builtins.toJSON tapLaneCollisions} invading the 40- lane RESERVED for microvm-host tap joins. The merged assignment is `fragmentNetworks // tapJoins` — // REPLACES on key overlap instead of merging, so the clash would silently evict either def (a lost tap join). Lane reservation: the fragment owns 00-/10-/20-/30-; microvm-host's tap joins own 40-. Relane the offending fragment unit out of 40- deliberately (see modules/container-host/vlan-bridges.nix consumption contract); never lean on // ordering to conceal a collision.";
+    }
+  ];
+
+  # Coverage guard for DELEGATED parent emission (emitParentVlanAttachments
+  # = false): every VLAN this adapter's roster needs must ALREADY be attached
+  # to the MERGED parent uplink by the owning emitter (on dragonite:
+  # container-host, imported unconditionally). Otherwise a guest would come
+  # up network-less with no other loud signal. Missing VLANs are named with
+  # the affected roster guests.
+  unattachedRosterVlans = lib.subtractLists parentAttachmentVlans rosterVlanNames;
+
+  vlanRosterGuests = vlan: builtins.map (x: x.name) (builtins.filter (x: x.vlan == vlan) party);
+
+  parentCoverageAssertions = lib.optionals (!config.microvm-host.emitParentVlanAttachments) [
+    {
+      assertion = unattachedRosterVlans == [ ];
+      message = "microvm-host: parent-VLAN emission is DELEGATED (emitParentVlanAttachments = false) but the merged '${parentUnit}' uplink attachment list is missing VLAN(s) this adapter's roster needs: ${
+        builtins.concatStringsSep ", " (
+          builtins.map (v: "'${v}' (guests: ${builtins.toJSON (vlanRosterGuests v)})") unattachedRosterVlans
+        )
+      }. Enable emitParentVlanAttachments here, or make the owning emitter cover them — the collision guard's 'exactly-one-adapter parent emission' resolution must still COVER every VLAN in use (plan §3 hoisting invariant).";
     }
   ];
 
@@ -542,10 +645,10 @@ in
         anonymously: eval surfaces a warning listing the unresolved names
         and directing the reader to spell-check against the hostnames in
         common/config.nix (success-path behaviour unchanged). This roster
-        option IS the Phase 3 wiring
-        seam: an inventory `backend` flag will decide which adapter (or
-        both, on a mixed host) a guest lands in, together with the
-        exactly-one-backend partition assertion.
+        option IS the wiring seam consumed by inventory-driven selection
+        (landed in Phase 3): hosts/dragonite/containers.nix derives each
+        adapter's roster from the guests' `backend` declarations and hosts
+        the exactly-one-backend partition assertions.
       '';
     };
 
@@ -568,14 +671,49 @@ in
       default = { };
       description = ''
         Per-guest memory size in megabytes, keyed by guest name; wins over
-        defaultMem. The seam Phase 3's inventory memoryMb feeds until the
-        inventory carries sizing natively.
+        defaultMem. Feeding seat for the shared inventory's per-guest
+        `memoryMb` hints: consuming hosts (dragonite) translate their
+        microvm-roster entries' memoryMb declarations into this option.
+        Eval-time reconciliation against each guest's container.memoryMax
+        cap lives in sizingReconciliationAssertions.
+      '';
+    };
+
+    emitParentVlanAttachments = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether this adapter contributes VLAN attachments to the shared
+        parent uplink unit (default "10-wired"). The shared vlan-bridges
+        fragment ACCUMULATES parent attachments via ++ per invocation, so
+        on a mixed-fleet host where container-host AND microvm-host both
+        attach the same VLAN to the same parent, the merged attachment
+        list duplicates and the collision guard fails eval loudly (the
+        Phase-2 handoff predicted exactly this at Task 3.1). Setting this
+        to false arranges the guard's sanctioned
+        "exactly-one-adapter parent emission" resolution: the OTHER
+        adapter (or a manual declaration) owns the parent attachments and
+        this adapter emits only netdefs, VLAN-bridge joins and its 40-
+        lane tap joins. parentCoverageAssertions then fails loudly if the
+        delegation leaves any roster VLAN unattached on the merged
+        uplink. Consumers wire this deliberately — dragonite sets it to
+        false and delegates parent emission to container-host.
       '';
     };
   };
 
   config = {
-    assertions = machineIdSyncAssertions ++ collisionAssertions ++ orderingAssertions;
+    # G2 finding 1 resolution: sizingReconciliationAssertions fails eval
+    # loudly when a guest's effective microvm.mem exceeds a declared
+    # container.memoryMax cap (see the cap-mb-of block above).
+    # parentCoverageAssertions polices delegated parent-VLAN emission
+    # (see the coverage-guard block above).
+    assertions =
+      machineIdSyncAssertions
+      ++ collisionAssertions
+      ++ orderingAssertions
+      ++ sizingReconciliationAssertions
+      ++ parentCoverageAssertions;
 
     # Roster-resolution drift surfacing (G2 finding 2): see the guard-data
     # comments above; this option is the module-system's native warning
