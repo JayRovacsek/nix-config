@@ -34,5 +34,6 @@
     "slowpoke"
     "staryu"
     "tentacruel"
+    "weezing"
   ];
 }
