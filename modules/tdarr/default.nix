@@ -19,14 +19,16 @@ let
   # provably cycle-free; the localNodeId façade option keeps these names in
   # lockstep with modules/tdarr-node. Gating on isController/isWorker prevents
   # orphan partial-unit definitions when a role does not create that unit.
-  workerNodeUnitNames = lib.optionals isWorker (
-    lib.flatten (
-      map (id: [
-        "tdarr-node-${id}"
-        "tdarr-node-config-${id}"
-      ]) [ cfg.localNodeId ]
-    )
-  );
+  # The single local node's unit names, spelled to mirror the units upstream
+  # generates: tdarr-server, tdarr-node-<id> and tdarr-node-config-<id>. An
+  # upstream rename would SILENTLY deactivate the GPU escapes below — eval
+  # gates do not flag partial units attached to a service that no longer
+  # exists. The localNodeId façade option keeps both modules in lockstep;
+  # re-check these spellings against upstream whenever the nixpkgs pin bumps.
+  workerNodeUnitNames = lib.optionals isWorker [
+    "tdarr-node-${cfg.localNodeId}"
+    "tdarr-node-config-${cfg.localNodeId}"
+  ];
   escapedUnitNames = lib.optionals isController [ "tdarr-server" ] ++ workerNodeUnitNames;
 in
 {
@@ -55,7 +57,9 @@ in
           openFirewall = true;
           cronPluginUpdate = "0 2 * * *"; # carried over from legacy intent
           maxLogSizeMB = 10;
-          auth.enable = inv.authelia; # LAN-trust at bring-up; whether the UI sits behind Authelia flows from the inventory record (the plan's auth-enablement precondition governs flipping it)
+          # LAN-trust at bring-up; whether the UI sits behind Authelia simply
+          # follows the inventory record's authelia flag.
+          auth.enable = inv.authelia;
           environmentFile = lib.mkIf inv.authelia "/run/agenix/tdarr-server-env";
         };
       };
