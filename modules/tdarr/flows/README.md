@@ -30,11 +30,10 @@ where noted.
    Constant: `skipIfCodecAlreadyAv1 = true`.
 2. **Source-bitrate floor — skip weak sources.** Low-bitrate sources cannot
    plausibly save meaningful space on re-encode and may come out *larger*. Keep
-   only sources at or above the root's floor: movies ≥ 2 Mbps, tv ≥ 1 Mbps.
-   Constants: `minSourceBitrateFloorMbps = { movies = 2; tv = 1 }` (JSON:
-   `"minSourceBitrateFloorMbps": { "movies": 2, "tv": 1 }`). This is the deliberate
-   "aware of the likelihood of saving vs not" heuristic — when the margin looks
-   poor, do not queue the file.
+   only sources at or above the root's floor. Constant: `minSourceBitrateFloorMbps`
+   — 2 for movies, 1 for tv (Mbps). This is the deliberate "aware of the
+   likelihood of saving vs not" heuristic — when the margin looks poor, do not
+   queue the file.
 3. **Encode stage — SVT-AV1 software encoding, tiered per root.** Use the SVT-AV1
    software encoder (`encoderPreference = "svt-av1"`) with per-library-root CRF
    targets: `24` for movies, `26` for tv (`crfTargets = { movies = 24; tv = 26 }`).
@@ -44,9 +43,10 @@ where noted.
    without a specific finding arguing for it.
 4. **Post-encode size verification — gate the swap before acting on it.** Compare
    the encoded output against the source and require a reduction of at least
-   `minSavingPercentBeforeSwap` percent (`10`%, likewise **provisional** per §D12 of
-   the plan above) before treating the swap as worthwhile. Smaller savings should
-   leave the original in place for review rather than being swapped automatically.
+   `minSavingPercentBeforeSwap` (10) percent before treating the swap as
+   worthwhile — likewise **provisional**. Authority: docs/superpowers/plans/2026-12-13-tdarr-controller-worker-split.md §D12.
+   Smaller savings should leave the original in place for review rather than being
+   swapped automatically.
 5. **Delete the original — off by default.** The `deleteOriginalAfterSuccess` constant
    is initialised to `false`. Flip it per library root only after a confidence window
    of trusted transcodes for that root has passed — start with deletions switched off
@@ -58,4 +58,9 @@ where noted.
 here and change it there in the same commit, and vice versa. Its schema is
 **repo-proprietary** — a bootstrap input for whoever authors the FlowTemplates in
 the UI; Tdarr neither parses it nor recognises it, so neither file is applied
-automatically. If the two ever disagree, treat both as suspect until reconciled.
+automatically. Two keys carry structural meaning rather than tunable numbers:
+`libraries` pins the legal root names (`movies`, `tv`) that this checklist maps
+onto, and `version` stamps the schema generation so an operator who finds a stale
+copy in the data directory can tell it apart. Seeding the file into the server
+data directory only places it there for reference — it never creates or alters
+FlowTemplates. If the two ever disagree, treat both as suspect until reconciled.
