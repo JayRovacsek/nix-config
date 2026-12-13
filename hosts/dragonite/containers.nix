@@ -138,6 +138,7 @@ let
     "slowpoke"
     "staryu"
     "tentacruel"
+    "weezing"
   ];
 
   partyCommonConfigs = builtins.filter (x: builtins.elem x.hostname partyMembers) (
