@@ -21,12 +21,21 @@ You are expected to be at the keyboard of the target machines (or able to reach
 them over SSH as root). Nothing here runs itself; every check below is a
 deliberate step.
 
+Contents:
+
+- §a — pre-deploy: recipient hypothesis and rekey contingency (watch agenix activation).
+- §b — magikarp: headscale registration and pre-auth regeneration (agenix CLI quirk included).
+- §c — missingno: deploy and daemon health (layout-helper note, journal sensitivity, shim retirement).
+- §d–§e — tailnet join and serve front (with syntax verification), then the negative LAN-exposure checks.
+- §f–§i — DNS window; persistence and rotation; loopback-share confirmation; mobile pairing.
+- Appendices A–D — security posture; maintenance pointers; validation recipes; failure-signature triage.
+
 ## Deploy map
 
 | Thing | Value / location |
 |---|---|
 | Daemon unit | `opencode-serve-jail.service` (missingno) |
-| Layout helper unit | `opencode-serve-jail-layout.service` (missingno, root oneshot) |
+| Layout helper unit | `opencode-serve-jail-layout.service` (missingno, root oneshot — runs once and exits) |
 | Tailnet front unit | `opencode-serve-jail-tailscale-serve.service` (missingno, oneshot) |
 | Service user/group | `opencode-serve` / `opencode-serve` |
 | Data directory | `/var/lib/opencode-serve` (systemd `StateDirectory`; option `dataDir`) |
@@ -163,6 +172,10 @@ bitten scripted invocations before:
   Invoking from the repo root with a folder-relative path like
   `secrets/tailscale/preauth-ai.age` resolves against the wrong directory and
   fails confusingly.
+- Expect a deprecation **notice** on the first auto-discovered invocation: the
+  CLI warns that automatic discovery of `secrets.nix` is deprecated in favour
+  of `AGENIX_RULES` and `agenix-rules.nix`. Informational only — the rules
+  still resolve and the edit/rekey proceeds as normal.
 - **Gap to know about:** unlike every other `secrets/*` folder,
   `secrets/opencode-serve/` currently ships **no** `secrets.nix` shim. Until one
   is added (tracked as documentation/secrets hygiene), encrypt or edit
@@ -178,15 +191,18 @@ bitten scripted invocations before:
 ## §c missingno: deploy and daemon health
 
 Rebuild missingno with the tree (`nixos-rebuild switch --flake .#missingno` or
-your usual path), then work through:
+your usual path). A bad switch is recoverable: `nixos-rebuild switch --rollback`
+restores the previous generation. Then work through:
 
 - [ ] Activation decrypted both secrets without complaint (§a).
 - [ ] `systemctl status opencode-serve-jail.service` — active (running).
 - [ ] `journalctl -u opencode-serve-jail.service -e` shows the server bound to
-      `http://127.0.0.1:4096` (listen-line wording varies by opencode release;
-      presence of the bind line is the signal).
+      `http://127.0.0.1:4096`. The expected signal is that literal bind URL
+      appearing in the journal; the wording varies by opencode release, so
+      presence of the bind line is the signal (failure triage: Appendix D).
 - [ ] Liveness without touching the password — an **unauthenticated** probe
-      must come back **401** with an `UnauthorizedError` JSON body:
+      must come back **401** with an `UnauthorizedError` JSON body (that 401
+      is the healthy signal, not a fault — triage: Appendix D):
       `curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4096/api/info`
 - [ ] Authenticated health (password read via sudo; see the journal caveat
       below before sharing any transcript):
@@ -198,9 +214,9 @@ your usual path), then work through:
       (`grep -c '"effect": *"deny"'` — a healthy count is in the dozens).
 - [ ] The service user's trusted ai-jail store is **absent by design**: there
       must be no `~/.config/ai-jail` under `/var/lib/opencode-serve`. All grants
-      ride explicit CLI flags, and ai-jail fails closed when no trusted config
-      exists. If one ever appears with lax permissions, ai-jail refuses to
-      start — loud, never silent.
+      ride explicit CLI flags, and the upstream ai-jail documentation describes
+      this fail-closed behaviour: ai-jail refuses to start if a trusted store
+      ever appears with lax permissions — loud, never silent.
 - [ ] Optional, on KVM-capable hardware: re-run the hermetic wiring check
       `nix build --no-link .#checks.x86_64-linux.opencode-serve-jail` (it was
       last attested green build-only; its assertions pin flag assembly and
@@ -288,7 +304,8 @@ evaluation.
       `tailscale status` shows the node online, escalate per below.
 - [ ] Escalation ladder if cert issuance fails: Manual-connection semantics
       (§i) first; then a plain tailnet-IP bind as a diagnostic only (rejected
-      for in-app ATS reasons, so never the resting state); finally a ticketed
+      for in-app ATS reasons — Apple's transport-security policy that forbids
+      plain-HTTP server URLs — so never the resting state); finally a ticketed
       Caddy/internal-CA option. Do not hand-roll certificate material on the
       host.
 
@@ -304,8 +321,8 @@ These verify the no-public-exposure constraint. Run from a device that is
 - [ ] On missingno: `ss -ltnp | grep 4096` shows the listener on
       **`127.0.0.1:4096` only**, owned by the jailed opencode process; there is
       no LAN TCP listener. tailscaled carries the tailnet transport itself
-      (outbound WireGuard/DERP; UDP 4164 where a direct path exists) and never
-      publishes a TCP service.
+      (outbound WireGuard, with DERP — Tailscale's relay fallback — and UDP
+      4164 where a direct path exists) and never publishes a TCP service.
 - [ ] Review `networking.firewall` (host config or an eval dump): the module
       creates **no firewall rules** — the loopback bind plus tailscaled carry
       everything. The nixpkgs knob `services.tailscale.openFirewall` is
@@ -372,9 +389,7 @@ and the pre-auth join landing there is a window where tailnet names stall.
 The `--network` posture is built on ai-jail sharing the host network namespace,
 so the jailed listener is reachable on the host's loopback without any relay
 (upstream refuses `--publish-port`/`--forward-port` alongside `--network`
-precisely because loopback is already shared). Local probing on the build
-workstation could not launch bubblewrap (guest containment), so confirm on the
-host:
+precisely because loopback is already shared). Confirm on the host:
 
 - [ ] `ss -ltnp | grep 4096` on missingno shows the opencode listener bound to
       `127.0.0.1:4096` **while the daemon runs inside ai-jail** — i.e. the
@@ -460,8 +475,11 @@ Read this before changing anything under `modules/opencode-serve-jail/`.
   its default **0755** (world-traerable: any local user can traverse into it),
   while the subdirectories the layout helper installs (`.config/opencode`,
   `workspace`) carry **0750**. Confidentiality of the sessions material
-  therefore rests on the subdir modes and the secret's 0400 ownership, not on
-  the parent. Related coupling: `StateDirectory = "opencode-serve"` is a
+  therefore rests on those declared subdir modes **plus** the umask-derived
+  mode of `/var/lib/opencode-serve/.local/share/opencode`, which opencode
+  creates at runtime — a property the module neither declares nor verifies
+  (check it with `stat` if your threat model depends on it), not on the 0755
+  parent. Related coupling: `StateDirectory = "opencode-serve"` is a
   literal matched to `users.users.opencode-serve.home = cfg.dataDir`; an
   override of `dataDir` naming would require revisiting that pairing (the
   module comment tracks it as a known limitation).
@@ -470,9 +488,9 @@ Read this before changing anything under `modules/opencode-serve-jail/`.
 
 - Retire the `meta.mainProgram` override in `hosts/missingno/default.nix` per
   §c's retirement condition.
-- Add the missing `secrets.nix` shim to `secrets/opencode-serve/` (mirror its
-  siblings) so the agenix CLI works uniformly there — tracked as secrets
-  hygiene.
+- Close the uniformity gap: `secrets/opencode-serve/` ships no `secrets.nix`
+  shim, unlike every sibling folder; remedy mechanics and alternatives are
+  covered in §b — tracked as secrets hygiene.
 - Journald sanitisation of the startup password line (§c) — follow-up
   registered; until it lands, journals are sensitive.
 - Restic backup scope for `/var/lib/opencode-serve` — follow-up registered.
@@ -499,6 +517,8 @@ nix eval --impure --expr '
 
 Notes for whoever hardens this into a check:
 
+- Replace the template URI `git+file:///absolute/path/to/nix-config` with your
+  checkout's flake URI.
 - `extendModules` requires an **attrset**: `{ modules = [ … ] }`. Passing a
   bare list fails with "expected a set but found a list".
 - `--impure` is needed **only** because the expression embeds
@@ -519,3 +539,18 @@ Full-host evaluation gate after any change:
 ```console
 nix eval --raw .#nixosConfigurations.missingno.config.system.build.toplevel.drvPath
 ```
+
+## Appendix D — Failure-signature triage
+
+Every signature below is grounded in this document, the shipped module, or the
+pinned agenix wrapper — no illustrative console output is offered. Where exact
+text is release-dependent, the meaning column names the invariant to look for.
+
+| Signature | Meaning | Action |
+|---|---|---|
+| `status=200/CHDIR` looping on `opencode-serve-jail.service` | Layout-helper interlock (`wants=`/`after=`) broken; data tree absent at daemon start | §c — restore the pairing, rebuild; loud by design |
+| Undecryptable-secret failure at agenix activation ("could not decrypt" shape; CLI: `No identity found to decrypt …`) | Recipient roster in `common/keys.nix` misses an identity available at activation | §a — harvest host key, re-encrypt both secrets, redeploy |
+| §c liveness probe returns 401 with the correct password | Password (session-auth secret) rotated; issued sessions invalid | §g — confirm rotation deliberate, complete drill, re-pair (§i) |
+| `*.ts.net` names stall right after the first switch | First-boot DNS window — tailscaled not yet joined, MagicDNS unreachable | §f — wait for the §d join check before trusting tailnet names |
+| `Unrecognized flag`-style parse complaint in a unit journal at start | Flag-shape drift vs the deployed tailscale/opencode versions | §d — verify on-host `--help`; correct `ExecStart` if drifted |
+
