@@ -1,8 +1,8 @@
 # Option declarations for services.opencode-serve-jail: a headless, always-on
 # OpenCode server sandboxed by ai-jail (open-yolo posture: --network plus a
 # config-level default-allow permission base with a curated shell deny list;
-# NOTE: --auto is NOT a valid opencode-2.4.4 serve flag — spike finding
-# G16/DP3 — yolo parity rides the generated config instead), bound to host
+# NOTE: --auto is NOT a valid opencode-2.4.4 serve flag — yolo parity
+# rides the generated config's permission base instead), bound to host
 # loopback and fronted to the tailnet ONLY via `tailscale serve` (HTTPS at the
 # domain root, funnel off, never public). Implementation lives in
 # ../../../modules/opencode-serve-jail — declarations only here, per the
@@ -15,10 +15,7 @@
 }:
 {
   options.services.opencode-serve-jail = {
-    enable = lib.mkEnableOption ''
-      the jailed OpenCode serve daemon. Implies programs.ai-jail.enable and,
-      when tailscaleServe is on, the tailscale client module.
-    '';
+    enable = lib.mkEnableOption "the jailed OpenCode serve daemon";
 
     aiJailPackage = lib.mkOption {
       type = lib.types.package;
@@ -50,8 +47,8 @@
         Extra ai-jail sandbox flags appended before the harness command
         (e.g. [ "--audit-log" "/var/log/opencode-serve/audit.log" ]).
         NOTE: --publish-port and --forward-port are refused by ai-jail
-        alongside --network; they belong to the filtered-egress variant
-        (see the plan's DP1 fallback), not to this option's happy path.
+        alongside --network; they belong to the filtered-egress ai-jail
+        variant, not this option's happy path.
       '';
     };
 
@@ -71,8 +68,10 @@
         Address opencode serve binds INSIDE the jail. With the --network
         posture the jail shares the host loopback, so this is effectively the
         host loopback bind; ingress is intentionally tailnet-only via
-        tailscale serve. An assertion keeps this on loopback — binding wider
-        would expose the agent API on every network the host joins.
+        tailscale serve. An assertion in the implementation module accepts
+        only literal loopback addresses (127.x.y.z, ::1 or localhost);
+        binding wider would expose the agent API on every network the
+        host joins.
       '';
     };
 
@@ -116,7 +115,9 @@
         regenerates one on every start and every paired mobile session
         breaks. Delivered via ai-jail --env-from-file so it never lands in
         the unit environment or journal. Rotating the file and rebuilding
-        signs out all paired devices (upstream kill-switch behaviour).
+        signs out all paired devices: the password doubles as the
+        session-authentication secret upstream, so rotation invalidates
+        issued sessions.
       '';
     };
 
@@ -125,10 +126,10 @@
       default = 4096;
       description = ''
         Loopback port opencode serve binds inside the jail. Explicit and
-        stable (the 49374 channel default is ephemeral-looking); this is the
-        target of the tailscale serve handler. No firewall rule is needed or
-        created: loopback is not firewalled, and tailscaled carries the
-        tailnet ingress itself.
+        stable rather than relying on opencode choosing an ephemeral
+        channel port per start; this is the target of the tailscale serve
+        handler. No firewall rule is needed or created: loopback is not
+        firewalled, and tailscaled carries the tailnet ingress itself.
       '';
     };
 
@@ -139,9 +140,9 @@
         description = ''
           Manage a `tailscale serve` HTTPS handler fronting the loopback
           port to the tailnet (https://<node>.<tailnet>.ts.net, root path —
-          path prefixes break mobile pairing, upstream issue #66520).
-          Never enables funnel: tailnet-only by construction. Requires the
-          tailscale client (assertion).
+          path prefixes break mobile pairing (reported in the opencode
+          issue tracker, #66520)). Never enables funnel: tailnet-only by
+          construction. Requires the tailscale client (assertion).
         '';
       };
 
