@@ -83,8 +83,8 @@ let
   ];
 
   # Group keys by function
-  ai-keys = magikarp-keys ++ hardware-token-keys;
   admin-keys = alakazam-keys ++ dragonite-keys ++ gastly-keys ++ magikarp-keys;
+  ai-keys = magikarp-keys ++ hardware-token-keys;
   auth-keys = nidorina-keys ++ magikarp-keys;
   dns-keys = igglybuff-keys ++ jigglypuff-keys ++ magikarp-keys;
   download-keys =
@@ -104,12 +104,12 @@ let
 in
 {
   ## Tailscale preauth keys
+  "preauth-admin.age".publicKeys = admin-keys;
   # magikarp decrypts this to seed tag:ai into the database; missingno
   # decrypts it as its client authKeyFile via the hardware-token
   # identities. Personal keys stay out of the secrets/tailscale groups —
   # recovery recipients live on the password secret instead.
   "preauth-ai.age".publicKeys = ai-keys;
-  "preauth-admin.age".publicKeys = admin-keys;
   "preauth-auth.age".publicKeys = auth-keys;
   "preauth-dns.age".publicKeys = dns-keys;
   "preauth-download.age".publicKeys = download-keys;
