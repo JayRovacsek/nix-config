@@ -6,6 +6,9 @@
 # (binds, pairing, tailscale serve) is verified on-host post-deploy
 # (operator runbook).
 { pkgs, self }:
+let
+  passwordFile = pkgs.writeText "opencode-serve-password" "OPENCODE_PASSWORD=vm-test-not-real";
+in
 pkgs.testers.runNixOSTest {
   name = "opencode-serve-jail";
 
@@ -29,7 +32,7 @@ pkgs.testers.runNixOSTest {
 
         # Mock secrets for the jail password and the tailscale pre-auth key.
         age.secrets = {
-          opencode-serve-password.path = pkgs.writeText "opencode-serve-password" "OPENCODE_PASSWORD=vm-test-not-real";
+          opencode-serve-password.path = passwordFile;
           tailnet-preauth.path = pkgs.writeText "tailnet-preauth" "tskey-auth-vm-test-placeholder";
         };
 
@@ -67,11 +70,18 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_file("/tmp/ai-jail-invocation", 120)
 
     invocation = machine.succeed("cat /tmp/ai-jail-invocation")
-    assert "--network" in invocation, invocation
-    assert "--env-from-file" in invocation, invocation
-    assert invocation.rstrip().endswith(
-        "opencode serve --service --hostname 127.0.0.1 --port 4096"
-    ), invocation
+    # Pin the full recorded line with exact equality: every exec must match
+    # the canonical argv, so jail-side drift (stray ai-jail flags inserted
+    # via extraAiJailArgs, shuffled jailArgs, stray harness flags) fails
+    # loudly instead of slipping past substring/harness-half assertions.
+    # Allowing repeated identical lines keeps restart tolerance. The
+    # 127.0.0.1/4096 literals deliberately pin the hostname/port option
+    # defaults — drifting them turns this test red (contract-pinning, not
+    # coincidence).
+    expected_argv = "--network --env-from-file ${passwordFile} opencode serve --service --hostname 127.0.0.1 --port 4096"
+    lines = invocation.strip().splitlines()
+    assert lines, "no invocation recorded"
+    assert all(line == expected_argv for line in lines), invocation
     # Steady-state liveness after startup.
     machine.succeed("systemctl is-active --quiet opencode-serve-jail.service")
 
@@ -87,6 +97,9 @@ pkgs.testers.runNixOSTest {
 
     # The port is never bound outside the (stubbed) jail process, and no
     # firewall rule exists for it: ingress is tailnet-only by construction.
+    # Under stubbing nothing can bind, so this runtime negative proves tool
+    # hygiene rather than the firewall itself; the firewall-exposure
+    # invariant is guarded by the module's eval-time assertions.
     # Positive control first: a fail-based negative assertion would falsely
     # pass if the tool itself were absent (command-not-found is non-zero
     # too), so prove ss exists before trusting its silence about port 4096.
