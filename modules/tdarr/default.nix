@@ -8,6 +8,7 @@
 let
   cfg = config.services.tdarr;
   inv = self.common.config.services.tdarr;
+  mediaLibraries = self.common.config.services.media.libraries;
   isController = cfg.role == "controller" || cfg.role == "both";
   isWorker = cfg.role == "client" || cfg.role == "both";
   gpuEscapesNeeded = (pkgs.config.cudaSupport or false) && config.boot.isContainer;
@@ -43,10 +44,15 @@ in
         enable = isController; # convenience switch: server + auto user plumbing
         package = pkgs.tdarr;
         dataDir = "/var/lib/tdarr"; # survives guest reboots via the weezing /var/lib/tdarr share (real bind mount)
+        # Explicit named roots — NOT attrValues: this list IS the full
+        # owner-approved scope, resolved solely from the canonical
+        # services.media.libraries record. Further libraries join only by
+        # explicit amendment of that record (standing owner-approved scope rule).
+        # Upstream maps each entry to ReadWritePaths on the generated units.
         libraryDir = [
-          "/srv/movies"
-          "/srv/tv"
-        ]; # owner-approved library roots from the controller inventory; upstream maps these to ReadWritePaths on the generated units
+          mediaLibraries.movies.path
+          mediaLibraries.tv.path
+        ];
         user = "tdarr"; # matches inventory name; upstream additive merge OK
         group = "media";
         server = lib.mkIf isController {

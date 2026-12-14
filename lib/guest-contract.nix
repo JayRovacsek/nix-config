@@ -22,6 +22,10 @@ let
   # vlan, shares, container.{cpuQuota,memoryMax,...} and publicHostKey.
   hosts = self.common.config.hosts;
 
+  # The canonical media-library record consulted by the share synthesis
+  # (common/config.nix services.media.libraries — sole site for the roots).
+  mediaLibraries = self.common.config.services.media.libraries;
+
   # Last path component, mirroring containers.nix `path-file`.
   path-file = s: lib.last (lib.splitString "/" s);
 
@@ -157,6 +161,39 @@ rec {
     "isReadOnly"
   ];
 
+  # Pure synthesis expanding declared library NAMES into curated share
+  # records, looked up in the canonical services.media.libraries record:
+  #   { hostPath = <library path>; isReadOnly = false;
+  #     mountPoint = <same path>; name = <library name>; }
+  #
+  # Emission order follows the guest's DECLARED name list — deterministic.
+  # The read-write posture is deliberate: the owner-approved media scope
+  # mounts these roots writable, so a synthesised share is never read-only;
+  # a guest wanting a restricted view should declare an explicit share under
+  # a DIFFERENT name (the double-declaration guard in bind-mounts-for
+  # refuses the same name twice). Unknown names fail evaluation loudly,
+  # listing the available names.
+  media-library-shares-for =
+    guest: names:
+    let
+      available = builtins.attrNames mediaLibraries;
+      unknown = lib.subtractLists available names;
+    in
+    assert lib.assertMsg (unknown == [ ])
+      "guest-contract.media-library-shares-for: guest '${guest}' declares media-libraries unknown to the canonical record — ${builtins.toJSON unknown}; available names are ${builtins.toJSON available} (services.media.libraries, common/config.nix). Extend that record deliberately before referencing a new library here.";
+    builtins.map (
+      n:
+      let
+        library = mediaLibraries.${n};
+      in
+      {
+        hostPath = library.path;
+        isReadOnly = false;
+        mountPoint = library.path;
+        name = n;
+      }
+    ) names;
+
   # Backend-neutral bind declarations for a guest: the agenix identity
   # directory, the state files, and the curated inventory shares — all as
   # { hostPath, mountPoint, isReadOnly } keyed by bind name. Mirrors the
@@ -165,17 +202,33 @@ rec {
   # Share handling is NARROWED to share-bind-keys above (plus each entry's
   # `name`, consumed as the bind key): an inventory share carrying any other
   # key trips the assertMsg below rather than being dropped or forwarded.
-  # Guests whose inventory entry declares no `shares` at all contribute
-  # only the agenix/state mounts (`entry.shares or [ ]` — least surprising
-  # for a library helper: every current inventory entry declares shares,
-  # empty lists included, so the default is presently unreachable; it only
-  # future-proofs non-inventory callers instead of throwing on absent data).
+  # Guests whose inventory entry declares NEITHER `mediaLibraries` NOR
+  # `shares` contribute only the agenix/state mounts (the `or [ ]` defaults
+  # — least surprising for a library helper: every current inventory entry
+  # declares shares, empty lists included, so the defaults are presently
+  # unreachable; they future-proof non-inventory callers instead of throwing
+  # on absent data).
   bind-mounts-for =
     name:
     let
       entry = entry-of name;
-      shares = entry.shares or [ ];
+      explicitShares = entry.shares or [ ];
+      # Synthesised library shares first, then explicit shares — a
+      # deterministic merge order. Cosmetic ONLY for the container backend
+      # (bind mounts land in an attrset keyed by name, so the outcome is
+      # order-independent given the clash guard below), but the contract
+      # keeps a STABLE order anyway so fold bodies stay predictable and any
+      # future list-consuming adapter renders identically.
+      libraryShares = media-library-shares-for name (entry.mediaLibraries or [ ]);
+      # Double-declaration guard: a library NAME may not also appear as an
+      # explicit share NAME — the canonical services.media.libraries record
+      # owns those identities outright.
+      clashedNames = lib.intersectLists (builtins.map (s: s.name) libraryShares) (
+        builtins.map (s: s.name) explicitShares
+      );
     in
+    assert lib.assertMsg (clashedNames == [ ])
+      "guest-contract.bind-mounts-for: guest '${name}' declares media-libraries clashing with its explicit share names — ${builtins.toJSON clashedNames}. The canonical services.media.libraries record owns those names outright; delete the duplicated explicit share records (or rename the library declaration).";
     {
       agenix = {
         hostPath = agenix-state-dir name;
@@ -202,7 +255,7 @@ rec {
       // {
         "${share.name}" = lib.filterAttrs (key: _: builtins.elem key share-bind-keys) share;
       }
-    ) { } shares;
+    ) { } (libraryShares ++ explicitShares);
 
   # Backend-neutral virtiofs share descriptors for a guest: the SAME binds
   # as bind-mounts-for (agenix identity dir, state files, curated inventory

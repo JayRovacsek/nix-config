@@ -8,6 +8,7 @@
 let
   cfg = config.services.tdarr;
   inv = self.common.config.services.tdarr;
+  mediaLibraries = self.common.config.services.media.libraries;
   isWorker = cfg.role == "client" || cfg.role == "both";
   gpuCapable = pkgs.config.cudaSupport or false;
   useGpu = cfg.workerPreset == "gpu" || (cfg.workerPreset == "auto" && gpuCapable);
@@ -77,21 +78,27 @@ in
       user = lib.mkDefault "tdarr";
       group = lib.mkDefault inv.users.tdarr.group;
       dataDir = lib.mkDefault "/var/lib/tdarr";
-      # The owner-approved media-library scope (movies + tv shares): upstream
-      # converts each libraryDir entry into the node unit's ReadWritePaths, so
-      # listing exactly these mounted shares keeps the sandbox narrow while
-      # letting the worker transcode in place. Same-mount deployments can
-      # therefore share one inventory record.
+      # The owner-approved media-library scope, resolved through explicit
+      # named references (NOT attrValues) to the canonical
+      # services.media.libraries record, so the controller and worker lists
+      # cannot drift apart. Further roots join only by explicit amendment of
+      # that record (standing owner-approved scope rule). Upstream converts each
+      # entry into the node unit's ReadWritePaths, so listing exactly these
+      # mounted roots keeps the sandbox narrow while letting the worker
+      # transcode in place. Same-mount deployments can therefore share one
+      # inventory record.
       libraryDir = lib.mkDefault [
-        "/srv/movies"
-        "/srv/tv"
+        mediaLibraries.movies.path
+        mediaLibraries.tv.path
       ];
     };
 
     # Collocated/identical-mount deployments need NO pathTranslators: server
-    # and node see the same canonical /srv paths (upstream docs guidance). A
-    # future remote mapped worker behind NFS may need e.g.
-    # [{ server = "/srv/movies"; node = "/mnt/media/movies"; }] — noted, not built.
+    # and node see the same canonical roots recorded in
+    # services.media.libraries (upstream docs guidance). A remote mapped
+    # worker behind NFS would instead need translation pairs mapping each
+    # server-side canonical library path (services.media.libraries.<name>.path)
+    # to the node's remote mount placeholder — noted, not built.
 
     services.tdarr.nodes.${cfg.localNodeId} = {
       enable = true;
