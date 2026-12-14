@@ -57,6 +57,7 @@ in
       lorri
       nix
       nix-topology
+      opencode-serve-jail
       openssh
       playstation-controller
       remote-builds
@@ -65,6 +66,7 @@ in
       sudo
       systemd-boot
       systemd-networkd
+      tailscale
       time
       timesyncd
       tmp-tmpfs
@@ -78,7 +80,33 @@ in
       nixos-hardware.nixosModules.framework-desktop-amd-ai-max-300-series
     ]);
 
-  age.identityPaths = [ "/agenix/id-ed25519-${config.networking.hostName}-primary" ];
+  age = {
+    identityPaths = [ "/agenix/id-ed25519-${config.networking.hostName}-primary" ];
+
+    secrets = {
+      # Dotenv-shaped OPENCODE_PASSWORD=<secret> fed to the jailed daemon via
+      # ai-jail --env-from-file (never into the unit environment or journal).
+      # Encrypting recipients and the rotation note live in
+      # secrets/opencode-serve/default.nix. Owned by the service account so
+      # only it (and root, during activation) can read the key material.
+      opencode-serve-password = {
+        file = ../../secrets/opencode-serve/password.age;
+        group = "opencode-serve";
+        mode = "0400";
+        owner = "opencode-serve";
+      };
+
+      # Registration key joining this node as tag:ai on the headscale control
+      # server (persistent join, ephemeral off — the tag side is seeded by
+      # headscale's pre-auth configuration; the tailnet-only hard constraint
+      # forbids funnel/openTunnel on this client). Ownership and mode are
+      # supplied by the tailscale module (root/0400 when no local headscale),
+      # hence the bare file reference here.
+      tailnet-preauth = {
+        file = ../../secrets/tailscale/preauth-ai.age;
+      };
+    };
+  };
 
   boot = {
     binfmt.emulatedSystems = [
@@ -154,6 +182,24 @@ in
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
   programs = {
+    # Host-side adjustment of the pinned ai-jail derivation: the upstream
+    # Rust package predates meta.mainProgram, which lib.getExe (used to
+    # resolve the sandbox binary by services.opencode-serve-jail) requires.
+    # Same overrideAttrs idiom the option default itself uses; doCheck stays
+    # false (upstream's command_path_env test needs /usr/bin/bwrap inside
+    # the build sandbox, absent on NixOS builders) and only mainProgram is
+    # stamped — any other meta field rides through untouched. Output
+    # contents are identical; the proper long-term homes are an upstream
+    # meta stamp or a getExe' resolution inside the module (advisory).
+    ai-jail.package = self.inputs.ai-jail.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (
+      old: {
+        doCheck = false;
+        meta = old.meta // {
+          mainProgram = "ai-jail";
+        };
+      }
+    );
+
     fuse.userAllowOther = true;
   };
 
@@ -183,6 +229,17 @@ in
   security.rtkit.enable = true;
 
   services = {
+    # Always-on, loopback-bound OpenCode serve daemon for mobile pairing,
+    # sandboxed by ai-jail. The tailscale serve front (tailscaleServe
+    # defaults) rides on the tailscale module imported above: HTTPS at the
+    # tailnet node root, funnel off, never public. Enablement and the
+    # resolved age secret path are asserted to land in the SAME generation
+    # (single config revision — no separate switch dance needed).
+    opencode-serve-jail = {
+      enable = true;
+      passwordFile = config.age.secrets.opencode-serve-password.path;
+    };
+
     pipewire = {
       enable = true;
       alsa = {
