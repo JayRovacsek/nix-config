@@ -15,6 +15,14 @@ _: {
   dragonite-secondary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDhfKFvI4K2QeEA5cMYc0jVGFwAuhV4r6AQR5qudMcDz";
   gastly-primary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICTPHiriNfkG8xwbQxhB04/xhe2PrfobHxoZtqH8quNl";
   gastly-secondary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEpnckiLeMt47JxwfUUrDaG/e7yYWgVoxIlgG/EZBuy+";
+  # Hardware-token identities (physical keys) used as agenix recipients
+  # fleet-wide; canonical copies of the values previously inlined in
+  # secrets/ssh/default.nix. missingno demonstrably decrypts secrets
+  # addressed to these (builder-id-ed25519.age via modules/remote-builds),
+  # which makes them the correct recipient set for missingno-consumed
+  # secrets until its own host key can be harvested on-site (runbook §a).
+  hardware-token-primary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOigle2qwhrp1vOybRZlu4k3azwHA1/s61bjaDa54J9f";
+  hardware-token-secondary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBlEvnIWwozY75HIpf/0ZPIjkkDk47uCL1nhqdDHUpED";
   igglybuff-primary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICpveJK04VEhTAUPKglsuQO17iBaRAztqAy+UeafheZ6";
   igglybuff-secondary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH3dl4hNR2FXjE30TXVCTNMF38NYZ49D6dogM2b08dJq";
   jay-primary-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGmCaNc3S5RyUfhYFh+vc7orsxZ+6seVeofK/HzhONvR";
