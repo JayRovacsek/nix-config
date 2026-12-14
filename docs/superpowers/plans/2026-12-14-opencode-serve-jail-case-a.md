@@ -4,7 +4,7 @@
 
 **Goal:** Run a headless `opencode serve` daemon inside an ai-jail (open-yolo posture) on `missingno`, bound to host loopback and exposed **only** to the tailnet via `tailscale serve` (HTTPS, never public), so the official OpenCode mobile app can pair and steer sessions.
 
-**Architecture:** A dedicated system user (`opencode-serve`) runs a `systemd` service whose `ExecStart` is a generated script invoking `ai-jail --network … opencode serve --service --auto --hostname 127.0.0.1 --port 4096`. Because the `--network` posture shares the host loopback, the jailed listener is reachable on `127.0.0.1:4096` without any relay (`--publish-port` is forbidden with `--network` and unnecessary). A second oneshot unit installs a `tailscale serve` HTTPS handler (port 443 → `127.0.0.1:4096`, root path, funnel **off**) once `tailscaled` is up. `missingno` joins the headscale tailnet (magikarp, `https://headscale.rovacsek.com`) via a new tagged pre-auth key (`tag:ai`, `ephemeral = false`). The server password is an agenix secret fed into the jail through `ai-jail --env-from-file` (never the unit environment).
+**Architecture:** A dedicated system user (`opencode-serve`) runs a `systemd` service whose `ExecStart` is a generated script invoking `ai-jail --network … opencode serve --service --hostname 127.0.0.1 --port 4096` — note **no `--auto`**: opencode 2.4.4 rejects it under `serve` (G16/DP3); yolo parity is instead carried by the generated config's deny-listed default-allow permission base. Because the `--network` posture shares the host loopback, the jailed listener is reachable on `127.0.0.1:4096` without any relay (`--publish-port` is forbidden with `--network` and unnecessary). A second oneshot unit installs a `tailscale serve` HTTPS handler (port 443 → `127.0.0.1:4096`, root path, funnel **off**) once `tailscaled` is up. `missingno` joins the headscale tailnet (magikarp, `https://headscale.rovacsek.com`) via a new tagged pre-auth key (`tag:ai`, `ephemeral = false`). The server password is an agenix secret fed into the jail through `ai-jail --env-from-file` (never the unit environment).
 
 **Tech Stack:** NixOS modules (flake-parts-style `self.nixosModules` fold), ai-jail (flake-pinned `github:akitaonrails/ai-jail`), opencode 2.x (`pkgs.opencode`), agenix, tailscale/headscale (policy v2 ACLs), NixOS VM test (`pkgs.testers.runNixOSTest`).
 
@@ -28,7 +28,7 @@
 
 ## Requirements & constraints (spec)
 
-- **R1.** `opencode serve` runs *inside* an ai-jail, open-yolo style (`--network` posture + `opencode --auto`).
+- **R1.** `opencode serve` runs *inside* an ai-jail, open-yolo style (`--network` posture; yolo parity realised as OpenCode V2's default-allow base policy plus the curated shell deny list in the generated config — `--auto` is NOT a valid `serve` flag in v2.4.4, see G16/DP3).
 - **R2.** Exposure is tailnet-only (headscale on magikarp). **No public exposure**: no OpenTunnel (`pair --remote`), no `tailscale serve funnel`, no public firewall holes, no DNS/public-domain front.
 - **R3.** The official OpenCode mobile app (publisher: *Anomaly Innovations, Inc.*) connects and steers sessions; iOS ATS rules out plain-HTTP server URLs in-app, hence the HTTPS `tailscale serve` front at the domain **root** (path prefixes break pairing/manual auth — upstream issues #66520, #68912).
 - **R4.** Auth: fixed server password from agenix (`OPENCODE_PASSWORD`); Basic-auth username is always `opencode`. Rotating the password must sign out all paired devices (kill-switch, per upstream docs).
@@ -56,6 +56,7 @@
 | G13 | `lib/hostnames.nix` `generate-tailscale-address` → `lookup-tailnet` reads `self.common.tailscale.tailnet.<host>` — **orphaned** (no callers), so enabling tailscale on missingno cannot break eval; do not populate `common.tailscale` in this change | grep: zero external callers |
 | G14 | Tree state: branch `staging`, 40 ahead, **dirty** with unrelated in-flight work (`flake.nix` and `common/config.nix` carry unstaged modifications) — implement on a dedicated worktree/branch and expect a `flake.nix` checks-block rebase | `git status` |
 | G15 | The implementation workstation is a stripped NixOS guest (27.05 generation): the repo-pinned Lix 2.96.0 client + daemon socket work (`nix eval --impure --expr '2+2'` → 4), `opencode` v2.4.4 sits in jay's per-user profile, but there is no `/agenix` identity dir, no `~/.ssh` keys, no `openssl`/`age`/`gpg` in PATH, and `/run/current-system` is absent — VM-test bootability (KVM) and user-namespace availability for local ai-jail probes are unconfirmed until Task 0 probes them | probe log, 2026-12-14 |
+| G16 | OpenCode V2 permission model (docs/permissions + v2.4.4 grammar probed in Task 0): config uses a `permissions` array of `{action, resource, effect}` with **last-match-wins**; the shipped base policy is `{"*","*","allow"}` plus `*.env` read-asks, so a deny-list layered over defaults reproduces `--auto` semantics ("permissions not explicitly denied are auto-approved"); `--auto` parses only as a root/`run` param — `opencode serve --auto …` and `opencode --auto serve …` both fail with `Unrecognized flag: --auto in command opencode serve`; shell deny rules additionally make unanalysable/malformed commands fail safe | Task 0 spike outcomes (DP3 row); https://opencode.ai/docs/permissions/ |
 
 ## Decision points resolved by the Task 0 spike
 
@@ -591,6 +592,118 @@ let
   workspaceDir =
     if cfg.workspaceDir == null then "${cfg.dataDir}/workspace" else cfg.workspaceDir;
 
+  # Curated mirror of the deny subset of home-manager-modules/agent-permissions
+  # (translated to the V2 `permissions` shape: action "shell", last-match-wins).
+  # OpenCode's base policy allows everything unmatched (G16), so deny rules
+  # alone reproduce the yolo posture — "permissions that are not explicitly
+  # denied are auto-approved"; anything denied surfaces to the mobile client
+  # instead of the shell, and V2 deny rules additionally make unanalysable
+  # commands fail safe. Do not hand-edit one consumer without the other —
+  # converging both onto a single lib/ rules source is a tracked follow-up.
+  denyPatterns = [
+    "rm -rf*"
+    "chmod -R 777*"
+    "chmod 777*"
+    "dd *"
+    "mkfs*"
+    "shutdown*"
+    "reboot*"
+    "halt*"
+    "poweroff*"
+    "init *"
+    "kill -9*"
+    "killall*"
+    "pkill*"
+    ":(){*"
+    "curl*|*sh"
+    "wget*|*sh"
+    "sudo*"
+    "su *"
+    "doas*"
+    "find*delete*"
+    "find*-delete*"
+    "find*-exec*rm*"
+    "find*-execdir*rm*"
+    "find*-ok*rm*"
+    "find*-exec*unlink*"
+    "find*-execdir*unlink*"
+    "git push --force*"
+    "git push -f*"
+    "git clean -fd*"
+    "git reset --hard*"
+    "git commit*--no-verify*"
+    "git merge*--no-verify*"
+    "git cherry-pick*--no-verify*"
+    "git am*--no-verify*"
+    "git rebase*--no-verify*"
+    "git send-email*--no-verify*"
+    "git commit* -n*"
+    "git commit*--no-gpg-sign*"
+    "npx*"
+    "bunx*"
+    "pnpx*"
+    "pnpm dlx*"
+    "yarn dlx*"
+    "npm install*"
+    "npm i *"
+    "npm ci*"
+    "yarn install*"
+    "yarn add*"
+    "pnpm install*"
+    "pnpm add*"
+    "volta install*"
+    "corepack enable*"
+    "corepack prepare*"
+    "uvx*"
+    "pipx run*"
+    "pipx install*"
+    "pip install*"
+    "pip3 install*"
+    "uv pip install*"
+    "uv tool run*"
+    "uv tool install*"
+    "poetry *"
+    "pdm *"
+    "conda *"
+    "micromamba *"
+    "cargo install*"
+    "cargo binstall*"
+    "cargo-binstall*"
+    "go install*"
+    "go run *://*"
+    "deno run http*"
+    "deno install*"
+    "deno add*"
+    "gem install*"
+    "bundle install*"
+    "composer *"
+    "nix-env -i*"
+    "nix-env --install*"
+    "brew install*"
+    "brew upgrade*"
+    "port install*"
+    "apt install*"
+    "apt-get install*"
+    "yum install*"
+    "zypper install*"
+    "pacman -S*"
+    "apk add*"
+    "snap install*"
+    "flatpak install*"
+    "docker run*"
+    "docker pull*"
+    "podman run*"
+    "podman pull*"
+  ];
+
+  denyRules = map (
+    resource: {
+      inherit resource;
+      action = "shell";
+      effect = "deny";
+    }
+  ) denyPatterns;
+
   # Mirrors the halogen-server provider block in
   # home-manager-modules/opencode/default.nix (source of truth for the model
   # limits: HALOGEN_CTX=524288 on services.halogen-flash-server). Kept in
@@ -599,6 +712,7 @@ let
   opencodeConfig = pkgs.writeText "opencode.jsonc" (
     builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
+      permissions = denyRules;
       provider."halogen-server" = {
         npm = "@ai-sdk/openai-compatible";
         name = "halogen-server";
@@ -624,7 +738,9 @@ let
   # ai-jail flags, then the harness command and its args. The harness stays
   # the bare word `opencode` (resolved via the PATH exported below) so
   # ai-jail's known-harness state sharing keys off the command name, per the
-  # upstream FAQ. Argument order follows spike outcome DP3.
+  # upstream FAQ. DP3 resolved as DROP: opencode 2.4.4 rejects `--auto` under
+  # `serve` in either position (G16); yolo parity rides in the generated
+  # config's deny-listed default-allow permission base instead.
   jailArgs = [
     "--network"
     "--env-from-file"
@@ -636,7 +752,6 @@ let
     "opencode"
     "serve"
     "--service"
-    "--auto"
     "--hostname"
     cfg.hostnameBind
     "--port"
@@ -883,13 +998,16 @@ pkgs.testers.runNixOSTest {
     assert "--network" in invocation, invocation
     assert "--env-from-file" in invocation, invocation
     assert invocation.rstrip().endswith(
-        "opencode serve --service --auto --hostname 127.0.0.1 --port 4096"
+        "opencode serve --service --hostname 127.0.0.1 --port 4096"
     ), invocation
 
     # Layout initialisation ran as the service user.
     machine.succeed(
         "grep -q halogen-server /var/lib/opencode-serve/.config/opencode/opencode.jsonc"
     )
+    # The yolo-parity deny list ships in the generated config (G16/DP3).
+    machine.succeed("grep -q deny /var/lib/opencode-serve/.config/opencode/opencode.jsonc")
+    machine.succeed("grep -q 'rm -rf' /var/lib/opencode-serve/.config/opencode/opencode.jsonc")
     machine.succeed("test -d /var/lib/opencode-serve/workspace")
     machine.succeed("getent passwd opencode-serve")
 
@@ -900,7 +1018,7 @@ pkgs.testers.runNixOSTest {
 }
 ```
 
-If spike DP3 reordered the flags, update the `endswith` expectation to match the canonical order chosen there (the test must pin whichever order ships).
+DP3 resolved by the spike as **DROP** — the pinned `endswith` order (`serve --service --hostname … --port …`, no `--auto`) is canonical; do not reintroduce `--auto` (G16).
 
 - [ ] **Step 5.2: Register in `flake.nix` checks** (inside the `optionalAttrs pkgs.stdenv.hostPlatform.isLinux` block, after `bedrock-connect-integration`):
 
@@ -1026,7 +1144,7 @@ docs/runbooks/opencode-serve-jail-deploy.md.
 
   **§b magikarp — headscale registration.** Deploy the module change via the usual rebuild path; restart/verify `headscale-preauth-setup` (journal clean); `headscale preauthkeys list` shows the new key; the generated policy's `tagOwners` contains `tag:ai`. If headscale rejects the fabricated key shape at node join: regenerate on-host (`headscale preauthkeys create`, flags per deployed version; headPlane UI the sanctioned alternative), revoke the stray key, re-encrypt to `ai-keys`.
 
-  **§c missingno — deploy & daemon health.** Rebuild; `systemctl status opencode-serve-jail`; journal shows `server listening on http://127.0.0.1:4096`; `curl -fsS -u "opencode:<password>" http://127.0.0.1:4096/api/info` → 200 JSON. Redact journals before sharing (the startup password line may appear — sanitisation is a filed follow-up). Re-attempt the Task 5 VM-test execution here if KVM-capable hardware is available.
+  **§c missingno — deploy & daemon health.** Rebuild; `systemctl status opencode-serve-jail`; journal shows `server listening on http://127.0.0.1:4096`; `curl -fsS -u "opencode:<password>" http://127.0.0.1:4096/api/info` → 200 JSON. Redact journals before sharing (the startup password line may appear — sanitisation is a filed follow-up). Confirm the service user's trusted ai-jail store (`~/.config/ai-jail` under its home) is ABSENT by design — all grants ride explicit CLI flags and ai-jail fails closed when no trusted config exists (if one ever appears with lax perms, ai-jail refuses to start: loud, not silent). Re-attempt the Task 5 VM-test execution here if KVM-capable hardware is available.
 
   **§d Tailnet join & front.** `tailscale status` (node online, tags `[ai]`, DNSName `missingno.<tailnet>.ts.net`; record the tailnet suffix); `systemctl start opencode-serve-jail-tailscale-serve`; `tailscale serve status` shows the https handler :443 → 127.0.0.1:4096 with funnel OFF; if the deployed tailscale's `serve` CLI syntax drifted, correct `ExecStart` in `modules/opencode-serve-jail/default.nix` (`fix(modules):` commit) and rebuild. Certificate check from a PEER tailnet device: `curl -fsS -u "opencode:<password>" https://missingno.<tailnet>.ts.net/api/info` → 200 with a valid Tailscale-issued cert (no `-k`). If cert issuance fails → escalation ladder: Manual-connection semantics → Case C plain-tailnet bind → Caddy/internal-CA ticket.
 
@@ -1099,6 +1217,10 @@ public). The OpenCode mobile app pairs against
 - journald sanitisation of the startup password line (runbook §c).
 - Case B (filtered egress + --publish-port) as a containment flip once
   the egress allow-list is understood.
+- Converge the opencode-serve-jail deny list and
+  home-manager-modules/agent-permissions onto a single lib/ rules source
+  (currently mirrored by hand; the V1→V2 field/action rename noted at
+  opencode.ai/docs/permissions makes the shared translation non-trivial).
 - Execute the deferred operator runbook (§§a–i) once target access exists;
   the first missingno deploy verifies the hardware-token recipient
   hypothesis (runbook §a carries the rekey contingency if activation fails
@@ -1146,6 +1268,7 @@ TODO-INVESTIGATE.md and cross-references TODO.md #8.
 | 10 | YOLO daemon with `--network` egress = exfiltration-capable process inside the jail | Accepted (user's explicit Case A choice) | Blast radius = `workspaceDir` (ai-jail threat model); deny-list permissions are a tracked follow-up (agent-permissions lib factor-out); tailnet ACL + password rotation as perimeter; Case B flip preserved for later |
 | 11 | The Task 0 probe touches the workstation's LIVE opencode state (this agent session runs here) | Medium | Mandatory safety envelope: no `--service`, `--no-agent-state`, empty `.tmp/probe/` cwd, throwaway password, the unauthenticated 401-response probe needs no credentials, cleanup after; the on-host daemon runs as its dedicated user with isolated state by design |
 | 12 | Hardware-token recipient hypothesis wrong: missingno's agenix identity is not one of the two token keys | Low–Med | First deploy fails LOUDLY at agenix activation (detector, not silent corruption); runbook §a rekeys (harvest pubkey → `common/keys.nix` → re-encrypt); jay recovery recipients are already included, so offline re-encryption is always possible |
+| 13 | The curated shell deny list in the generated config drifts from `home-manager-modules/agent-permissions` | Med | The module comment cites the source and forbids one-sided hand-edits; the follow-up register tickets convergence onto a shared `lib/` rules source; V2 deny rules additionally fail unanalysable commands safe (G16) |
 
 ## Out of scope (explicitly rejected or deferred)
 
