@@ -99,7 +99,7 @@ Not touched (deliberately): `options/home-manager-modules/ai-jail` and `home-man
 
 **Environment brief (probed 2026-12-14):** Lix 2.96.0 client discovers and evaluates (`nix eval --impure --expr '2+2'` → 4); default PATH is stripped (no `bwrap`, `openssl`, `age`, `gpg`, `ss`, `curl`; coreutils `dd`/`od`/`tr` and `ssh-keygen` resolve from jay's profile); `/proc/sys/user/max_user_namespaces` = 2147483647 (kernel allows user namespaces, though the guest may still block them in practice); **no `/dev/kvm`** (Task 5's VM test can be built but likely not booted — the accommodation there is pre-agreed); no local agenix identities (`/agenix` absent, `~/.ssh` empty).
 
-- [ ] **Step 0.1: Provision the Lix client at runtime**
+- [x] **Step 0.1: Provision the Lix client at runtime**
 
 ```bash
 export PATH="$(echo /nix/store/*-lix-*/bin):$PATH"   # prefer the 2.96.0 pin; never hardcode the hash into committed files
@@ -108,7 +108,7 @@ nix --version    # expected: nix (Lix, like Nix) 2.96.0
 
 If the glob matches several lix versions, pick the one matching the `lix` input pinned in `flake.nix` (2.96.0).
 
-- [ ] **Step 0.2: Confirm the packaged opencode version** (R1 prerequisite)
+- [x] **Step 0.2: Confirm the packaged opencode version** (R1 prerequisite)
 
 ```bash
 nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); in f.inputs.nixpkgs.legacyPackages.x86_64-linux.opencode.version'
@@ -116,7 +116,7 @@ nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); in f.inputs.
 
 Expected: `2.x.y`. If it errors or is `<2`, set `services.opencode-serve-jail.opencodePackage` explicitly at wiring time and ticket the nixpkgs bump. The workstation additionally carries `opencode` v2.4.4 in jay's per-user profile for behavioural probes.
 
-- [ ] **Step 0.3: Build the pinned ai-jail + a bubblewrap provider**
+- [x] **Step 0.3: Build the pinned ai-jail + a bubblewrap provider**
 
 ```bash
 nix build --impure --print-build-logs \
@@ -129,7 +129,7 @@ nix build --impure --print-build-logs \
 
 `overrideAttrs { doCheck = false; }` mirrors the repo default for the reason documented in `options/modules/ai-jail`; the bubblewrap build supplies a `bwrap` for ai-jail to find (the guest has no system bwrap — put `.tmp/bubblewrap/bin` on PATH ahead of running ai-jail). The Rust closure may take minutes; substitutes should hit. Expected: `.tmp/ai-jail/bin/ai-jail` and `.tmp/bubblewrap/bin/bwrap` exist. If the ai-jail build fails inside the guest, record it and mark the dry-run/probe steps DEFERRED — G4's textual basis then carries DP1 and Variant B stays armed.
 
-- [ ] **Step 0.4: Dry-run inspection (DP2/DP3, DP1 corroboration)**
+- [x] **Step 0.4: Dry-run inspection (DP2/DP3, DP1 corroboration)**
 
 Run from an empty scratch project dir, using the absolute path to the worktree's `.tmp/ai-jail` symlink:
 
@@ -146,7 +146,7 @@ Record:
 
 Dry-run never writes configuration (upstream guarantee) — safe to run anywhere.
 
-- [ ] **Step 0.5: Live loopback probe (DP1 confirmation)** — attempt only if bwrap actually launches in this guest (the kernel allows userns, but guests often block them regardless); otherwise record DP1 as DEFERRED-ON-HOST (runbook §h) and proceed on G4's evidence with Variant B armed.
+- [x] **Step 0.5: Live loopback probe (DP1 confirmation)** — attempt only if bwrap actually launches in this guest (the kernel allows userns, but guests often block them regardless); otherwise record DP1 as DEFERRED-ON-HOST (runbook §h) and proceed on G4's evidence with Variant B armed.
 
 **Safety envelope (mandatory — this workstation hosts a live opencode session, i.e. this very agent):** run WITHOUT `--service` (never occupy or rebind the workstation's shared background service) and WITH `--no-agent-state` (the jailed opencode must not mount or mutate jay's real state/database), cwd an empty `.tmp/probe/` dir, throwaway password, cleanup after:
 
@@ -169,9 +169,9 @@ kill %1   # then confirm the port frees and remove .tmp/probe
 
 Expected (primary path): HTTP response from the host's loopback (401 + `UnauthorizedError` JSON, or 200 with credentials) → `--network` shares the host loopback → Case A wiring confirmed. If the connection is refused or bwrap cannot start → DP1 DEFERRED; record the error verbatim.
 
-- [ ] **Step 0.6: Record outcomes & capabilities** — fill the "Spike outcomes" table at the bottom of this document: DP1/DP2/DP3 verdicts, ai-jail/bubblewrap build status, userns/bwrap verdict, KVM verdict (governs Task 5 execution vs build-only), and token-key round-trip feasibility (governs Task 1 Step 1.3). Keep `.tmp/ai-jail` until Task 4 completes; retire all `.tmp/` artefacts at the final gate (repo temp-file rule).
+- [x] **Step 0.6: Record outcomes & capabilities** — fill the "Spike outcomes" table at the bottom of this document: DP1/DP2/DP3 verdicts, ai-jail/bubblewrap build status, userns/bwrap verdict, KVM verdict (governs Task 5 execution vs build-only), and token-key round-trip feasibility (governs Task 1 Step 1.3). Keep `.tmp/ai-jail` until Task 4 completes; retire all `.tmp/` artefacts at the final gate (repo temp-file rule).
 
-- [ ] **Step 0.7: No code commits** — the outcomes-table update is documentation; commit it as `docs:` (or fold into Task 8's docs commit).
+- [x] **Step 0.7: No code commits** — the outcomes-table update is documentation; commit it as `docs:` (or fold into Task 8's docs commit).
 
 ---
 
@@ -1170,11 +1170,11 @@ TODO-INVESTIGATE.md and cross-references TODO.md #8.
 
 | Item | Result | Notes |
 |------|--------|-------|
-| DP1 loopback shared under `--network` | ☐ confirmed locally ☐ DEFERRED (G4 basis, runbook §h) ☐ Variant B | |
-| DP2 opencode config visible in jail | ☐ defaults suffice ☐ needs `--map` | |
-| DP3 flag order | ☐ `serve --service --auto` ☐ `--auto serve` ☐ drop `--auto` | |
-| Token-key round-trip provable locally | ☐ yes ☐ no (deferred verification, runbook §a) | |
-| Packaged opencode version | ☐ | |
-| ai-jail + bubblewrap built from pin | ☐ | |
-| userns/bwrap usable in guest | ☐ | governs the DP1 probe |
-| KVM / VM boot usable in guest | ☐ no (probed 2026-12-14: `/dev/kvm` absent) | governs Task 5 execution vs build-only |
+| DP1 loopback shared under `--network` | ☒ DEFERRED (G4 basis, runbook §h) — strongly corroborated locally | Live probe NOT run: bwrap cannot launch in this guest — minimal smoke `bwrap --ro-bind / / true` dies verbatim `bwrap: Failed to make / slave: Operation not permitted`, although `max_user_namespaces=2147483647` (suspect guest seccomp/LSM/container policy, not the sysctl). Dry-run corroboration: the `--network` mount table carries no `--unshare-net` (only pid/uts/ipc) → host netns and loopback shared; upstream help also marks `--forward-port`/`--publish-port` "cannot combine with --network" (mirrors G4's refusal logic). Variant B stays armed, not adopted. |
+| DP2 opencode config visible in jail | ☒ defaults suffice | Against a populated scratch home the dry-run shows rw `--bind`s for BOTH `~/.config/opencode` and `~/.local/share/opencode`, applied after the `--private-home` tmpfs mask (so they survive the mask). Binding is conditional on host-side existence — Task 4's `initialiseLayout` already provisions `${dataDir}/.config/opencode` before first start; `--no-agent-state` suppresses both (hence mandatory for the probe). Persistence confirmed on-host via runbook §g. |
+| DP3 flag order | ☒ drop `--auto` | Plan's third branch: mobile approvals are the yolo surface; Task 4 assembles `serve --service --hostname … --port …` without `--auto` (ticketed follow-up: revisit auto-approve parity via config-level permissions). Verified on installed v2.4.4 with parse-failure probes that never reach server execution: `opencode serve --auto …` → `Unrecognized flag: --auto in command opencode serve`, and the fallback order (`--auto serve …`) is rejected identically ("a command's own flags do not pass to its subcommands"). v2.4.4's grammar (`packages/cli-rs` args table) declares `--auto` only as a root/`run` param; `--service`/`--hostname`/`--port` parse fine under `serve`. ai-jail forwards argv verbatim in both orders. |
+| Token-key round-trip provable locally | ☒ no (deferred verification, runbook §a) | NA — Task 1 records the definitive status; the workstation carries no local agenix identities (G15), so a local round-trip is not achievable and the first-deploy loud-failure detector stands. |
+| Packaged opencode version | ☒ 2.4.4 | `nix eval` against the flake pin returns `"2.4.4"` — R1's ≥2 prerequisite met; no `opencodePackage` override and no nixpkgs-bump ticket needed. Identical to the per-user profile binary used for the probes (consistent flag surface). |
+| ai-jail + bubblewrap built from pin | ☒ yes | Both resolved from substitutes in seconds (far inside budget): `.tmp/ai-jail` → pinned ai-jail `dd164638` with `doCheck = false`; `.tmp/bubblewrap` → bubblewrap 0.13.1 — the same derivation the ai-jail wrapper references via `BWRAP_BIN`. Symlinks retained until Task 4 completes (retired at the final gate). |
+| userns/bwrap usable in guest | ☒ no | Kernel allows user namespaces (`max_user_namespaces=2147483647`) but bwrap cannot launch: aborted at `make / slave` with EPERM (verbatim in the DP1 row). Likely guest-level seccomp/LSM containment; governs the DP1 probe → DEFERRED-ON-HOST, with runbook §h carrying the confirmation. |
+| KVM / VM boot usable in guest | ☒ no (probed 2026-12-14: `/dev/kvm` absent; re-verified at task start) | governs Task 5 execution vs build-only — build-only locally; execution rides with runbook §c on KVM-capable hardware. |
