@@ -214,11 +214,36 @@ let
     ]
   );
 
-  # StateDirectory gives us ${cfg.dataDir} owned by the service user before
-  # ExecStartPre runs; we add the config/layout on top. The generated config
-  # is re-installed on every start — declared state wins over drift, and the
-  # sessions database lives elsewhere (.local/share/opencode) so it is never
-  # touched by this.
+  # Ordering companion for the daemon unit (full rationale at the
+  # initialiseLayout comment below; paired with the daemon unit's
+  # after=/wants= pair). Named to match the existing
+  # opencode-serve-jail-tailscale-serve convention. Pulled in SOLELY by the
+  # daemon unit — no wantedBy of its own, so multi-user.target still enters
+  # through exactly one door — and settles inactive once successful. If this
+  # ever fails on a virgin volume the daemon reverts to the legacy loud
+  # 200/CHDIR crash-loop (never a silent pass): that is precisely the regime
+  # this pairing exists to retire.
+  layoutUnit = "opencode-serve-jail-layout";
+
+  createLayoutDirs = pkgs.writeShellScript "opencode-serve-jail-layout-dirs" ''
+    set -euo pipefail
+    install -d -m 0750 -o ${userName} -g ${groupName} \
+      "${cfg.dataDir}/.config/opencode" \
+      "${workspaceDir}"
+  '';
+
+  # StateDirectory guarantees /var/lib/opencode-serve exists and is reachable
+  # for the daemon, then chdir()es it into ${workspaceDir} BEFORE spawning ANY
+  # of its exec commands — ExecStartPre included — so the unit cannot bootstrap
+  # the very directory it needs to enter. Adjudicated on a pristine
+  # generation by the VM test: first start and every restart until the tree
+  # existed died with "status=200/CHDIR", ExecStartPre unable to rescue its
+  # own chdir. createLayoutDirs above runs first (same targets and
+  # ownership); the daemon nevertheless repeats the two install -d lines —
+  # harmless, idempotent, and correct for every restart or upgrade scenario
+  # where the tree already exists — then re-installs the generated config on
+  # every start (declared state wins over drift; the sessions database lives
+  # elsewhere, .local/share/opencode, so it is never touched by this).
   initialiseLayout = pkgs.writeShellScript "opencode-serve-jail-init" ''
     set -euo pipefail
     install -d -m 0750 -o ${userName} -g ${groupName} \
@@ -256,55 +281,76 @@ in
       }
     ];
 
-    systemd.services.opencode-serve-jail = {
-      description = "OpenCode serve daemon sandboxed by ai-jail (tailnet-fronted, loopback-bound)";
+    # Trio grouped under one systemd.services assignment with distinct leaf
+    # keys, satisfying statix's repeated-key lint.
+    systemd.services = {
+      opencode-serve-jail = {
+        description = "OpenCode serve daemon sandboxed by ai-jail (tailnet-fronted, loopback-bound)";
 
-      # wantedBy on multi-user is load-bearing for boot (pitfall documented
-      # in options/modules/halogen-flash-server); serve needs no network
-      # ordering beyond local filesystems — the tailnet front is a separate
-      # unit ordered against tailscaled.
-      wantedBy = [ "multi-user.target" ];
-      after = [ "network.target" ];
+        # wantedBy on multi-user is load-bearing for boot (pitfall documented
+        # in options/modules/halogen-flash-server); serve needs no network
+        # ordering beyond local filesystems — the tailnet front is a separate
+        # unit ordered against tailscaled.
+        wantedBy = [ "multi-user.target" ];
+        after = [
+          "network.target"
+          "${layoutUnit}.service"
+        ];
+        wants = [ "${layoutUnit}.service" ];
 
-      serviceConfig = {
-        ExecStart = runServer;
-        ExecStartPre = initialiseLayout;
-        Group = groupName;
-        Restart = "always";
-        RestartSec = "10s";
-        # StateDirectory names the FIXED /var/lib/opencode-serve matching
-        # users.users.<name>.home below; overriding cfg.dataDir elsewhere
-        # requires revisiting this naming (known limitation, tracked).
-        StateDirectory = "opencode-serve";
-        TimeoutStopSec = "30s";
-        Type = "simple";
-        User = userName;
-        WorkingDirectory = workspaceDir;
+        serviceConfig = {
+          ExecStart = runServer;
+          ExecStartPre = initialiseLayout;
+          Group = groupName;
+          Restart = "always";
+          RestartSec = "10s";
+          # StateDirectory names the FIXED /var/lib/opencode-serve matching
+          # users.users.<name>.home below; overriding cfg.dataDir elsewhere
+          # requires revisiting this naming (known limitation, tracked).
+          StateDirectory = "opencode-serve";
+          TimeoutStopSec = "30s";
+          Type = "simple";
+          User = userName;
+          WorkingDirectory = workspaceDir;
+        };
       };
-    };
 
-    systemd.services.opencode-serve-jail-tailscale-serve = lib.mkIf cfg.tailscaleServe.enable {
-      description = "Front the jailed OpenCode loopback port to the tailnet via tailscale serve (HTTPS at root, never funnel)";
+      "${layoutUnit}" = {
+        description = "Prepare the ${cfg.dataDir} layout the jailed OpenCode daemon starts inside";
 
-      # tailscaled must be up AND the node registered (pre-auth join is
-      # automatic) before a serve handler can be installed and certified.
-      # on-failure restarts ride out first-boot registration delays;
-      # `tailscale serve` redefinition is idempotent, so re-running each
-      # boot is safe. Verify flag syntax against the deployed tailscale
-      # version on-host — the serve CLI has shifted across releases.
-      after = [
-        "opencode-serve-jail.service"
-        "tailscaled.service"
-      ];
-      wants = [ "tailscaled.service" ];
-      wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          # Declares the same StateDirectory as the daemon: systemd creates
+          # /var/lib/opencode-serve per-declaring-unit, and this helper cannot
+          # lean on the daemon's declaration when it must run BEFORE the daemon.
+          StateDirectory = "opencode-serve";
+          ExecStart = createLayoutDirs;
+          Type = "oneshot";
+        };
+      };
 
-      serviceConfig = {
-        ExecStart = "${pkgs.tailscale}/bin/tailscale serve --bg --https=${toString cfg.tailscaleServe.httpsPort} ${cfg.hostnameBind}:${toString cfg.port}";
-        RemainAfterExit = true;
-        Restart = "on-failure";
-        RestartSec = "5s";
-        Type = "oneshot";
+      opencode-serve-jail-tailscale-serve = lib.mkIf cfg.tailscaleServe.enable {
+        description = "Front the jailed OpenCode loopback port to the tailnet via tailscale serve (HTTPS at root, never funnel)";
+
+        # tailscaled must be up AND the node registered (pre-auth join is
+        # automatic) before a serve handler can be installed and certified.
+        # on-failure restarts ride out first-boot registration delays;
+        # `tailscale serve` redefinition is idempotent, so re-running each
+        # boot is safe. Verify flag syntax against the deployed tailscale
+        # version on-host — the serve CLI has shifted across releases.
+        after = [
+          "opencode-serve-jail.service"
+          "tailscaled.service"
+        ];
+        wants = [ "tailscaled.service" ];
+        wantedBy = [ "multi-user.target" ];
+
+        serviceConfig = {
+          ExecStart = "${pkgs.tailscale}/bin/tailscale serve --bg --https=${toString cfg.tailscaleServe.httpsPort} ${cfg.hostnameBind}:${toString cfg.port}";
+          RemainAfterExit = true;
+          Restart = "on-failure";
+          RestartSec = "5s";
+          Type = "oneshot";
+        };
       };
     };
 
