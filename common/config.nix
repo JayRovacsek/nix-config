@@ -629,6 +629,18 @@ _: {
           mountPoint = "/var/lib/mysql";
           name = "mysql";
         }
+        {
+          hostPath = "/srv/immich";
+          isReadOnly = false;
+          mountPoint = "/srv/immich";
+          name = "immich";
+        }
+        {
+          hostPath = "/var/lib/postgres-nidoking";
+          isReadOnly = false;
+          mountPoint = "/var/lib/postgresql";
+          name = "postgres";
+        }
       ];
       vlan = "nextcloud";
     };
