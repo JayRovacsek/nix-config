@@ -60,7 +60,11 @@ in
           serverPort = inv.port; # API port sourced from the services.tdarr inventory record
           webUIPort = cfg.webuiPort; # façade default <- inventory webui-port
           # server bind address intentionally unset — upstream default binds all interfaces; fleet-relevant addresses live in the inventory record
-          openFirewall = true;
+          # upstream's openFirewall rendering is deliberately disabled: the
+          # house-side networking.firewall declaration below owns the inbound
+          # ports instead (drift-resistant across nixpkgs bumps; also avoids
+          # duplicate port entries from the two lists unioning)
+          openFirewall = false;
           cronPluginUpdate = "0 2 * * *"; # carried over from legacy intent
           maxLogSizeMB = 10;
           # LAN-trust at bring-up; whether the UI sits behind Authelia simply
@@ -69,6 +73,19 @@ in
           environmentFile = lib.mkIf inv.authelia "/run/agenix/tdarr-server-env";
         };
       };
+
+      # House-owned inbound firewall (jellyfin-façade precedent,
+      # options/modules/jellyfin/default.nix:77-84): the controller's API and
+      # web UI listeners, sourced from inventory/façade fields per the owner
+      # rule — no literal ports here. Gated on isController: client/worker
+      # roles only dial out to the server and must never open inbound ports.
+      # Supersedes upstream's openFirewall rendering (held false above so the
+      # two lists never union into duplicate entries); re-check this coverage
+      # whenever the nixpkgs pin bumps, in case upstream gains listeners.
+      networking.firewall.allowedTCPPorts = lib.mkIf isController [
+        inv.port
+        cfg.webuiPort
+      ];
 
       # Seed AV1 policy assets: plain C copies from the store only when the
       # path is absent, so operator edits survive rebuilds. Column shape mirrors
