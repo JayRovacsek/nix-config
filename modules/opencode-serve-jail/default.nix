@@ -244,6 +244,11 @@ let
   # where the tree already exists — then re-installs the generated config on
   # every start (declared state wins over drift; the sessions database lives
   # elsewhere, .local/share/opencode, so it is never touched by this).
+  # Mode-boundary disclosure: systemd places the /var/lib/opencode-serve parent
+  # at ITS OWN default 0755 — world-traversable, not world-readable — and the
+  # module deliberately leaves it so; confidentiality of the sessions material
+  # rests on the 0750 subdirectories these install -d steps lay down plus the
+  # 0400 secret handed to the daemon, never on the parent's mode.
   initialiseLayout = pkgs.writeShellScript "opencode-serve-jail-init" ''
     set -euo pipefail
     install -d -m 0750 -o ${userName} -g ${groupName} \

@@ -84,6 +84,12 @@ let
 
   # Group keys by function
   admin-keys = alakazam-keys ++ dragonite-keys ++ gastly-keys ++ magikarp-keys;
+  # Value provenance: the pre-auth secrets in this folder are fabricated
+  # locally rather than issued by headscale — the ai value was generated
+  # under a charset guard yielding a well-formed tskey candidate, which the
+  # control plane only adopts once magikarp seeds the tag. Regenerate on the
+  # control host (revoking the stray key first) if a join ever refuses one:
+  # docs/runbooks/opencode-serve-jail-deploy.md §b.
   ai-keys = magikarp-keys ++ hardware-token-keys;
   auth-keys = nidorina-keys ++ magikarp-keys;
   dns-keys = igglybuff-keys ++ jigglypuff-keys ++ magikarp-keys;
