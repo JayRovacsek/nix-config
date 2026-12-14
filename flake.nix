@@ -600,6 +600,12 @@
             bedrock-connect-integration = import ./tests/bedrock-connect-integration.nix {
               inherit pkgs self;
             };
+
+            # Jailed OpenCode serve daemon wiring test. Stubbed packages
+            # keep it hermetic; real-package behaviour is verified on-host.
+            opencode-serve-jail = import ./tests/opencode-serve-jail.nix {
+              inherit pkgs self;
+            };
           };
 
           # Per-hook derivations (one per git hook) consumed by
