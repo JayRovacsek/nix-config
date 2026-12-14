@@ -146,7 +146,7 @@ desktop, ROCm playground and remote-build client in one
 
 Named after the infamous glitch Pokemon, because of course it was
 
-It also joins the tailnet as `tag:ai` and runs `services.opencode-serve-jail`:
+Once deployed, it joins the tailnet as `tag:ai` and runs `services.opencode-serve-jail`:
 an OpenCode server sandboxed by ai-jail (open-yolo posture), bound to
 loopback and fronted tailnet-only via `tailscale serve` (HTTPS, never
 public), pairing the official OpenCode mobile app against

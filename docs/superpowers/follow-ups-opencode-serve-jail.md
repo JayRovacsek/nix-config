@@ -101,7 +101,7 @@ configuration. Its companion is the operator runbook at
 
 ### 8. serve-flag-syntax-drift
 
-- **AREA:** `modules/opencode-serve-jail/default.nix:348` (the serve unit's
+- **AREA:** `modules/opencode-serve-jail/default.nix:353` (the serve unit's
   ExecStart composes `tailscale serve --bg --https=<port> <bind>:<port>`);
   runbook §d carries the on-host verification.
 - **STATUS:** contingency
@@ -163,7 +163,7 @@ configuration. Its companion is the operator runbook at
 
 ### 13. ditto-key-trailing-space
 
-- **AREA:** `common/keys.nix:11` (`ditto-primary-key`).
+- **AREA:** `common/keys.nix:12` (`ditto-primary-key`).
 - **STATUS:** open — cosmetic, proceed with care
 - **DESCRIPTION:** the ditto primary key value carries a trailing space
   inside the quotes. Pre-existing and harmless to current consumers, but
