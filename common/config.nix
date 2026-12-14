@@ -5,6 +5,16 @@ _: {
     "x86_64-linux"
   ];
 
+  # Shared host inventory (Phase 3 guest backend abstraction, plan §3/§7).
+  # Fleet guests DECLARE their execution backend with
+  #   backend = "container" | "microvm";
+  # entries WITHOUT a backend attribute join no host fleet (the rest of this
+  # attrset describes standalone hardware/services). Guests may also declare
+  #   memoryMb = <positive int>;
+  # an optional microvm RAM sizing hint that feeds the microvm-host adapter's
+  # sizing seam and is reconciled against the guest's container.memoryMax cap
+  # at eval time. Declaration order of the entries is load-bearing (host
+  # adapters fold tmpfiles rules over it) — do not reorder.
   hosts = {
     alakazam = {
       hostname = "alakazam";
@@ -18,6 +28,7 @@ _: {
       shares = [ ];
     };
     bellsprout = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -34,13 +45,11 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:04:83";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [ "tv" ];
       shares = [
-        {
-          hostPath = "/srv/tv";
-          isReadOnly = false;
-          mountPoint = "/srv/tv";
-          name = "tv";
-        }
         {
           hostPath = "/var/lib/sonarr";
           isReadOnly = false;
@@ -67,6 +76,7 @@ _: {
       shares = [ ];
     };
     clefairy = {
+      backend = "container";
       container = {
         cpuQuota = "300%";
         memoryMax = "3G";
@@ -115,6 +125,7 @@ _: {
       shares = [ ];
     };
     goldeen = {
+      backend = "container";
       container = {
         # NVENC/CUDA passthrough mirrors nidoking: DeviceAllow opens the
         # container's cgroup gate; nspawn's private /dev exposes just API
@@ -154,6 +165,11 @@ _: {
             hostPath = "/dev/dri";
             isReadOnly = false;
             mountPoint = "/dev/dri";
+          };
+          nvidia0 = {
+            hostPath = "/dev/nvidia0";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia0";
           };
           "nvidia-uvm" = {
             hostPath = "/dev/nvidia-uvm";
@@ -196,28 +212,23 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:32:02";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [
+        "movies"
+        "tv"
+      ];
       shares = [
         {
-          hostPath = "/srv/movies";
-          isReadOnly = true;
-          mountPoint = "/srv/movies";
-          name = "movies";
-        }
-        {
-          hostPath = "/srv/tv";
-          isReadOnly = true;
-          mountPoint = "/srv/tv";
-          name = "tv";
-        }
-        {
           hostPath = "/srv/music";
-          isReadOnly = true;
+          isReadOnly = false;
           mountPoint = "/srv/music";
           name = "music";
         }
         {
           hostPath = "/srv/osts";
-          isReadOnly = true;
+          isReadOnly = false;
           mountPoint = "/srv/osts";
           name = "osts";
         }
@@ -237,6 +248,7 @@ _: {
       vlan = "media";
     };
     hoothoot = {
+      backend = "container";
       container = {
         cpuQuota = "100%";
         memoryMax = "1G";
@@ -264,6 +276,7 @@ _: {
       vlan = "notify";
     };
     igglybuff = {
+      backend = "container";
       container = {
         cpuQuota = "100%";
         memoryMax = "1G";
@@ -312,6 +325,7 @@ _: {
       shares = [ ];
     };
     machop = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -379,6 +393,7 @@ _: {
       shares = [ ];
     };
     mankey = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "8G";
@@ -408,6 +423,7 @@ _: {
       vlan = "download";
     };
     meowth = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -441,6 +457,7 @@ _: {
       shares = [ ];
     };
     mr-mime = {
+      backend = "container";
       container = {
         cpuQuota = "300%";
         memoryMax = "8G";
@@ -482,6 +499,7 @@ _: {
       vlan = "log";
     };
     natu = {
+      backend = "container";
       container = {
         cpuQuota = "100%";
         memoryMax = "1G";
@@ -498,6 +516,7 @@ _: {
       vlan = "r-proxy";
     };
     nidoking = {
+      backend = "container";
       container = {
         # NVENC/CUDA needs the full driver device set, not just nvidia0:
         # libcuda opens nvidiactl and nvidia-uvm before touching the GPU
@@ -603,10 +622,23 @@ _: {
           mountPoint = "/var/lib/mysql";
           name = "mysql";
         }
+        {
+          hostPath = "/srv/immich";
+          isReadOnly = false;
+          mountPoint = "/srv/immich";
+          name = "immich";
+        }
+        {
+          hostPath = "/var/lib/postgres-nidoking";
+          isReadOnly = false;
+          mountPoint = "/var/lib/postgresql";
+          name = "postgres";
+        }
       ];
       vlan = "nextcloud";
     };
     nidorina = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "3G";
@@ -637,6 +669,7 @@ _: {
       vlan = "r-proxy";
     };
     nidorino = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "3G";
@@ -664,6 +697,7 @@ _: {
       vlan = "auth";
     };
     oddish = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -680,19 +714,14 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:04:8b";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [
+        "tv"
+        "movies"
+      ];
       shares = [
-        {
-          hostPath = "/srv/tv";
-          isReadOnly = false;
-          mountPoint = "/srv/tv";
-          name = "tv";
-        }
-        {
-          hostPath = "/srv/movies";
-          isReadOnly = false;
-          mountPoint = "/srv/movies";
-          name = "movies";
-        }
         {
           hostPath = "/var/lib/bazarr";
           isReadOnly = false;
@@ -723,6 +752,7 @@ _: {
       shares = [ ];
     };
     poliwag = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -739,13 +769,11 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:04:84";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [ "movies" ];
       shares = [
-        {
-          hostPath = "/srv/movies";
-          isReadOnly = false;
-          mountPoint = "/srv/movies";
-          name = "movies";
-        }
         {
           hostPath = "/var/lib/radarr";
           isReadOnly = false;
@@ -762,6 +790,7 @@ _: {
       vlan = "download";
     };
     porygon = {
+      backend = "container";
       container = {
         cpuQuota = "600%";
         extraFlags = [
@@ -835,6 +864,7 @@ _: {
       vlan = "game";
     };
     slowpoke = {
+      backend = "container";
       container = {
         cpuQuota = "300%";
         memoryMax = "3G";
@@ -851,6 +881,7 @@ _: {
       vlan = "download";
     };
     staryu = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -874,6 +905,7 @@ _: {
       vlan = "r-proxy";
     };
     tentacruel = {
+      backend = "container";
       container = {
         cpuQuota = "200%";
         memoryMax = "2G";
@@ -957,6 +989,111 @@ _: {
       isDnsServer = true;
       shares = [ ];
     };
+    weezing = {
+      backend = "container";
+      container = {
+        # NVENC/CUDA passthrough mirrors goldeen/nidoking: DeviceAllow opens
+        # the container's cgroup gate; nspawn's private /dev exposes just API
+        # nodes, so each device is also bind-mounted via bindMounts below.
+        allowedDevices = [
+          {
+            modifier = "rwm";
+            node = "/dev/dri/card0";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/dri/renderD128";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/nvidia0";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidiactl";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm-tools";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-modeset";
+          }
+        ];
+        bindMounts = {
+          dri = {
+            hostPath = "/dev/dri";
+            isReadOnly = false;
+            mountPoint = "/dev/dri";
+          };
+          nvidia0 = {
+            hostPath = "/dev/nvidia0";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia0";
+          };
+          "nvidia-uvm" = {
+            hostPath = "/dev/nvidia-uvm";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm";
+          };
+          "nvidia-uvm-tools" = {
+            hostPath = "/dev/nvidia-uvm-tools";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm-tools";
+          };
+          nvidiactl = {
+            hostPath = "/dev/nvidiactl";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidiactl";
+          };
+          "nvidia-modeset" = {
+            hostPath = "/dev/nvidia-modeset";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-modeset";
+          };
+          "opengl-driver" = {
+            hostPath = "/run/opengl-driver";
+            isReadOnly = true;
+            mountPoint = "/run/opengl-driver";
+          };
+        };
+        # Owner decision (2026-12-13 gate): no cpuQuota/memoryMax at bring-up;
+        # revisit only if UAT/post-deploy measurement shows starvation on dragonite.
+        # Authority: docs/superpowers/plans/2026-12-13-tdarr-controller-worker-split.md §D4.
+      };
+      hostname = "weezing";
+      # Projection in the container-host party roster inherits macAddress,
+      # vlan and shares unconditionally — all three MUST be present.
+      # mediaLibraries is the optional library expansion declared below.
+      ips = [
+        {
+          address = "192.168.50.3";
+          fqdn = "weezing.local";
+        }
+      ];
+      macAddress = "02:42:c0:a8:32:03";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [
+        "movies"
+        "tv"
+      ];
+      shares = [
+        {
+          hostPath = "/var/lib/tdarr";
+          isReadOnly = false;
+          mountPoint = "/var/lib/tdarr";
+          name = "tdarr";
+        }
+      ];
+      vlan = "media";
+    };
     wigglytuff = {
       hostname = "wigglytuff";
       ips = [
@@ -1029,14 +1166,6 @@ _: {
   ];
 
   services = {
-    anubis = {
-      bind-network = "tcp";
-      ipv4 = "192.168.5.8";
-      metrics-bind-network = "tcp";
-      metrics-port = 4445;
-      port = 4444;
-      protocol = "http";
-    };
     authelia = rec {
       address = "tcp://0.0.0.0:${builtins.toString port}/${subdomain}";
       authelia = false;
@@ -1155,22 +1284,15 @@ _: {
       metricsPort = 9090;
       port = 8080;
       protocol = "http";
+      publicDomain = "rovacsek.com";
       subdomain = "headscale";
     };
     home-assistant = {
-      authelia = true;
+      authelia = false;
       ipv4 = "192.168.12.2";
       port = 8123;
       protocol = "http";
       subdomain = "home-assistant";
-    };
-    hydra = {
-      authelia = false;
-      badge-port = 8081;
-      ipv4 = "192.168.1.220";
-      port = 3000;
-      protocol = "http";
-      subdomain = "hydra";
     };
     jellyfin = {
       authelia = false;
@@ -1228,6 +1350,20 @@ _: {
             "media"
             "jay"
           ];
+        };
+      };
+      # Canonical media-library roots: the SOLE site recording these host
+      # paths. Consumed by the guest-contract share synthesis (via each
+      # guest's mediaLibraries declaration) and by dragonite's host tmpfiles
+      # z-lines. Attrs keyed by name, alphabetical; the schema extends to
+      # further libraries (downloads, music) per the standing owner-approved
+      # scope rule — owner-approved scope remains movies + tv only.
+      libraries = {
+        movies = {
+          path = "/srv/movies";
+        };
+        tv = {
+          path = "/srv/tv";
         };
       };
       users = {
@@ -1351,6 +1487,23 @@ _: {
           uid = 274;
         };
       };
+    };
+    tdarr = {
+      # Owner decision (2026-12-13 gate): LAN-trust bring-up; Authelia flip later per plan §D6.
+      authelia = false;
+      ipv4 = "192.168.50.3"; # equals weezing container ips.address
+      port = 8266; # API (upstream default serverPort)
+      protocol = "http";
+      subdomain = "tdarr";
+      users = {
+        tdarr = {
+          group = "media"; # servarr-suite precedent
+          isSystemUser = true;
+          name = "tdarr";
+          uid = 100;
+        };
+      };
+      webui-port = 8265;
     };
     telegraf = {
       output = {

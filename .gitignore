@@ -16,3 +16,8 @@ tmp/
 # Tooling
 .direnv
 .pre-commit-config.yaml
+
+# Local-only security registers and generated audit artefacts — never commit
+# these to a public repository (see THREATS.md, register entry T-25)
+THREATS.md
+log_*.log

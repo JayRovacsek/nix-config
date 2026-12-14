@@ -11,9 +11,9 @@ let
 
   # For all hosts defined in the common.config attributes; take their
   # fqdn and create an entry for them in our ssh config
-  targets = builtins.foldl' (
-    acc: x: acc ++ (builtins.foldl' (a: y: a ++ [ y.fqdn ]) [ ] x.ips)
-  ) [ ] (builtins.attrValues hosts);
+  targets = builtins.foldl' (acc: x: acc ++ (builtins.foldl' (a: y: a ++ [ y.fqdn ]) [ ] x.ips)) [ ] (
+    builtins.attrValues hosts
+  );
 
   identityFile = with osConfig.age.secrets; [
     type-a-1.path

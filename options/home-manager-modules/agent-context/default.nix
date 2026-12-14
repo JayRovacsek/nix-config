@@ -8,7 +8,7 @@ let
     ;
 
   cfg = config.programs.agent-context;
-  inherit (config.programs) claude-code opencode;
+  inherit (config.programs) claude-code opencode pi-coding-agent;
 
   mkIntegrationOption =
     name:
@@ -39,12 +39,18 @@ in
     claude-code.enableContextIntegration = mkIntegrationOption "claude-code";
 
     opencode.enableContextIntegration = mkIntegrationOption "opencode";
+
+    # Written to <configDir>/AGENTS.md by the upstream
+    # programs.pi-coding-agent Home Manager module. The configDir option is
+    # declared by that module, which Home Manager imports by default.
+    pi-coding-agent.enableContextIntegration = mkIntegrationOption "pi-coding-agent";
   };
 
   config = mkIf cfg.enable {
     programs = {
       claude-code.context = mkIf claude-code.enableContextIntegration cfg.context;
       opencode.context = mkIf opencode.enableContextIntegration cfg.context;
+      pi-coding-agent.context = mkIf pi-coding-agent.enableContextIntegration cfg.context;
     };
   };
 }

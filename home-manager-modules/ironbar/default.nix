@@ -50,9 +50,7 @@ in
               type = "button";
               name = "screenshot-btn";
               label = "";
-              on_click = "!${
-                self.packages.${system}.waybar-screenshot
-              }/bin/waybar-screenshot";
+              on_click = "!${self.packages.${system}.waybar-screenshot}/bin/waybar-screenshot";
             }
           ];
         }
@@ -233,8 +231,7 @@ in
 
       ".popup-launcher".padding = 0;
 
-      ".popup-launcher .popup-item:not(:first-child)".border-top =
-        "1px solid @color_border";
+      ".popup-launcher .popup-item:not(:first-child)".border-top = "1px solid @color_border";
 
       # -- music --
 

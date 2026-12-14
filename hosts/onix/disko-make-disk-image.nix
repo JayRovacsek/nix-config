@@ -43,15 +43,13 @@ let
   # 3. system.build.diskoImages and system.build.diskoImagesScript are wrapped
   #    in lib.mkForce so they override the plain definitions from disko's own
   #    make-disk-image.nix (still imported via self.inputs.disko.nixosModules.default).
-  binfmtSetup =
-    lib.optionalString (cfg.enableBinfmt && binfmt.systemsAreDifferent)
-      ''
-        ${pkgs.kmod}/bin/modprobe binfmt_misc 2>/dev/null || true
-        if [ ! -e /proc/sys/fs/binfmt_misc/register ]; then
-          mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
-        fi
-        ${pkgs.coreutils}/bin/printf '%s\n' ${lib.strings.escapeShellArg binfmt.binfmtRegistration} > /proc/sys/fs/binfmt_misc/register
-      '';
+  binfmtSetup = lib.optionalString (cfg.enableBinfmt && binfmt.systemsAreDifferent) ''
+    ${pkgs.kmod}/bin/modprobe binfmt_misc 2>/dev/null || true
+    if [ ! -e /proc/sys/fs/binfmt_misc/register ]; then
+      mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
+    fi
+    ${pkgs.coreutils}/bin/printf '%s\n' ${lib.strings.escapeShellArg binfmt.binfmtRegistration} > /proc/sys/fs/binfmt_misc/register
+  '';
 
   vmTools = pkgs.vmTools.override (
     {
@@ -71,9 +69,7 @@ let
         [
           cfg.kernelPackages.kernel
         ]
-        ++ lib.optional (
-          cfg.kernelPackages.kernel ? modules
-        ) cfg.kernelPackages.kernel.modules
+        ++ lib.optional (cfg.kernelPackages.kernel ? modules) cfg.kernelPackages.kernel.modules
         ++ lib.optional (
           lib.elem "zfs" cfg.extraRootModules || configSupportsZfs
         ) cfg.kernelPackages.${config.boot.zfs.package.kernelModuleAttribute}
@@ -152,9 +148,7 @@ let
     ln -sfn /proc/self/fd/2 /dev/stderr
     mkdir -p /etc/udev
     mount -t efivarfs none /sys/firmware/efi/efivars
-    ln -sfn ${
-      systemToInstallNative.config.environment.etc."udev/rules.d".source
-    } /etc/udev/rules.d
+    ln -sfn ${systemToInstallNative.config.environment.etc."udev/rules.d".source} /etc/udev/rules.d
     mkdir -p /dev/.mdadm
     ${pkgs.systemdMinimal}/lib/systemd/systemd-udevd --daemon
     partprobe
@@ -316,9 +310,7 @@ in
           ${preVM}
         ''
       }
-      export postVM=${
-        diskoLib.writeCheckedBash { inherit pkgs checked; } "postVM.sh" cfg.extraPostVM
-      }
+      export postVM=${diskoLib.writeCheckedBash { inherit pkgs checked; } "postVM.sh" cfg.extraPostVM}
 
       build_memory=''${build_memory:-${builtins.toString diskoCfg.memSize}}
       # shellcheck disable=SC2016

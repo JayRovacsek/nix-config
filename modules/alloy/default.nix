@@ -10,7 +10,6 @@ let
   blocky-enabled = config.services.blocky.enable;
   cadvisor-enabled = config.services.cadvisor.enable;
   clamav-enabled = config.services.clamav.daemon.enable;
-  hydra-enabled = config.services.hydra.enable;
   mysql-enabled = config.services.prometheus.exporters.mysqld.enable;
   nextcloud-enabled = config.services.prometheus.exporters.redis.enable;
   nginx-enabled = config.services.nginx.enable;
@@ -61,30 +60,6 @@ let
     ];
   };
 
-  hydra-prom-config = {
-    job_name = "hydra";
-    metrics_path = "/prometheus";
-    scheme = "http";
-    static_configs = [
-      {
-        labels.host = config.networking.hostName;
-
-        targets = [ "127.0.0.1:${builtins.toString config.services.hydra.port}" ];
-      }
-    ];
-  };
-
-  hydra-notify-prom-config = {
-    job_name = "hydra_notify";
-    scheme = "http";
-    static_configs = [
-      {
-        labels.host = config.networking.hostName;
-        targets = [ "127.0.0.1:${builtins.toString config.services.hydra.port}" ];
-      }
-    ];
-  };
-
   mysql-prom-config = {
     job_name = "mysql";
     scheme = "http";
@@ -120,6 +95,25 @@ let
         targets = [
           "127.0.0.1:${builtins.toString config.services.prometheus.exporters.nginx.port}"
         ];
+      }
+    ];
+  };
+
+  # Tail the JSON access log. Alloy 1.22's static converter supports the json
+  # stage, but it doesn't reliably promote labels here, so the JSON fields
+  # (status, method, uri, remote_addr, server_name, http_user_agent,
+  # request_time, body_bytes_sent) stay in the log line and are parsed in
+  # Grafana with `| json` at query time (proven to work).
+  nginx-access-promtail-config = {
+    job_name = "nginx-access";
+    static_configs = [
+      {
+        labels = {
+          __path__ = "/var/log/nginx/access.log";
+          host = config.networking.hostName;
+          job = "nginx-access";
+        };
+        targets = [ "127.0.0.1" ];
       }
     ];
   };
@@ -162,12 +156,25 @@ let
   };
 in
 {
+  # alloy runs as a DynamicUser, so it can only read log files it is granted
+  # via supplementary groups. The clamd and nginx access logs are both 0640
+  # (nginx uses UMask 0027), so alloy needs the matching group to tail them.
   systemd.services.alloy.serviceConfig.SupplementaryGroups = lib.mkForce (
-    [ "systemd-journal" ] ++ (lib.optional clamav-enabled "clamav")
+    [ "systemd-journal" ]
+    ++ (lib.optional clamav-enabled "clamav")
+    ++ (lib.optional nginx-enabled "nginx")
   );
 
   services.alloy = {
     enable = true;
+
+    # Alloy 1.22.0's `validate` command defaults to the River (alloy) config
+    # format and no longer detects JSON from the file extension. The NixOS
+    # module runs `alloy validate <path>` without `--config.format`, so it
+    # parses our static JSON config as River and rejects every `:`. Disable
+    # the build-time check; `alloy run` still receives `--config.format=static`
+    # via extraFlags below.
+    checkConfig = false;
 
     extraFlags = [
       "--config.format=static"
@@ -208,7 +215,8 @@ in
                     };
               }
             ]
-            ++ (lib.optional clamav-enabled clamav-promtail-config);
+            ++ (lib.optional clamav-enabled clamav-promtail-config)
+            ++ (lib.optional nginx-enabled nginx-access-promtail-config);
           }
         ];
 
@@ -229,10 +237,6 @@ in
               scrape_configs =
                 (lib.optional blocky-enabled blocky-prom-config)
                 ++ (lib.optional cadvisor-enabled cadvisor-prom-config)
-                ++ (lib.optionals hydra-enabled [
-                  hydra-prom-config
-                  hydra-notify-prom-config
-                ])
                 ++ (lib.optional mysql-enabled mysql-prom-config)
                 ++ (lib.optional nextcloud-enabled nextcloud-prom-config)
                 ++ (lib.optional nginx-enabled nginx-prom-config)

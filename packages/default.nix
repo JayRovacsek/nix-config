@@ -24,9 +24,17 @@ let
   ) { } dotnet-packages;
 
   go = builtins.foldl' (
-    accumulator: package:
-    recursiveUpdate { ${package} = callPackage ./go/${package} { }; } accumulator
+    accumulator: package: recursiveUpdate { ${package} = callPackage ./go/${package} { }; } accumulator
   ) { } go-packages;
+
+  # bedrock-connect consumes a pinned GitHub release fat jar fetched in a
+  # let-block (`src = null`), which nix-update cannot see, so version bumps
+  # must be done by hand. Its only consumer is the Linux server module; it
+  # stays excluded off-Linux deliberately even though temurin-jre-bin-21 now
+  # offers darwin builds.
+  otherSkipNonLinux = lib.optionals (!pkgs.stdenv.hostPlatform.isLinux) [
+    "bedrock-connect"
+  ];
 
   other = builtins.foldl' (
     accumulator: package:
@@ -35,7 +43,7 @@ let
       # declare it (and lack `...`) aren't passed an unexpected argument.
       ${package} = lib.callPackageWith (pkgs // { inherit self; }) ./other/${package} { };
     } accumulator
-  ) { } (builtins.attrNames (builtins.readDir ./other));
+  ) { } (lib.subtractLists otherSkipNonLinux (builtins.attrNames (builtins.readDir ./other)));
 
   python = builtins.foldl' (
     accumulator: package:

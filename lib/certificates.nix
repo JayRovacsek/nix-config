@@ -7,8 +7,7 @@ let
     in
     {
       generate-self-signed =
-        domain:
-        callPackage ../packages/other/self-signed-certificate { inherit domain; };
+        domain: callPackage ../packages/other/self-signed-certificate { inherit domain; };
     };
 in
 fn

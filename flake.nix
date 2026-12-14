@@ -37,7 +37,6 @@
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
-        treefmt-nix.follows = "treefmt-nix";
       };
       url = "github:Mic92/direnv-instant";
     };
@@ -72,16 +71,6 @@
     home-manager = {
       inputs.nixpkgs.follows = "nixpkgs";
       url = "github:nix-community/home-manager";
-    };
-
-    hydra-badge-api = {
-      inputs = {
-        devshell.follows = "devshell";
-        flake-utils.follows = "flake-utils";
-        git-hooks.follows = "git-hooks";
-        nixpkgs.follows = "nixpkgs";
-      };
-      url = "github:JayRovacsek/hydra-badge-api";
     };
 
     impermanence = {
@@ -134,18 +123,18 @@
       url = "git+https://git.lix.systems/lix-project/lix?ref=refs/tags/2.96.0";
     };
 
+    # Upstream has no tagged releases, so we pin to a commit SHA rather than
+    # track the moving main branch. Kept between lix and nixbot to mirror the
+    # historical (pre-c8ca3184) wiring, which only followed nixpkgs.
     microvm = {
       inputs = {
         nixpkgs.follows = "nixpkgs";
       };
-      url = "github:astro/microvm.nix";
+      url = "github:microvm-nix/microvm.nix/b3d2faec8b67921d5ddbd424c52bef040f5d17d7";
     };
 
     nixbot = {
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        treefmt-nix.follows = "treefmt-nix";
-      };
+      inputs.nixpkgs.follows = "nixpkgs";
       url = "github:Mic92/nixbot";
     };
 
@@ -358,9 +347,6 @@
           } accumulator
         ) { } self.common.home-manager-modules;
 
-        # Automated build configuration for local packages
-        hydraJobs = import ./hydra { inherit self lib; };
-
         # Useful functions to use throughout the flake
         lib = import ./lib { inherit self; };
 
@@ -440,7 +426,6 @@
             nixfmt = {
               enable = true;
               package = pkgs.nixfmt;
-              settings.width = 80;
             };
             prettier = {
               enable = true;
@@ -461,16 +446,19 @@
                   "analyzer"
                   "Analyzers"
                   "authorization"
+                  "authorize"
                   "authorized"
                   "authorizes"
                   "authorizing"
                   "ba"
                   "browseable"
+                  "catalog"
                   "center"
                   "centered"
                   "certifi"
                   "characterized"
                   "chili"
+                  "coreutil"
                   "crypted"
                   "customizable"
                   "customize"
@@ -482,9 +470,12 @@
                   "Flor"
                   "gastly"
                   "Gastly"
+                  "hass"
+                  "HSA"
                   "initialize"
                   "initialized"
                   "Iy"
+                  "licence"
                   "maximize"
                   "minimize"
                   "modeling"
@@ -517,6 +508,7 @@
                   "sanitize"
                   "SART"
                   "Serialization"
+                  "serialize"
                   "strat"
                   "synchronized"
                   "Synchronized"
@@ -531,12 +523,26 @@
             };
 
             # Custom hooks
+            # Local commits must only ever see staged filenames: prek
+            # stashes unstaged WIP during hook runs, so whole-repo fix-mode
+            # collided deterministically with pending changes. CI semantics
+            # are preserved because the flake-check derivation passes the
+            # full exported tree as filenames. statix fix accepts a single
+            # target, so fan out per *.nix file.
             statix-write = {
               enable = true;
               name = "Statix Write";
-              entry = "${pkgs.statix}/bin/statix fix";
+              entry = "${pkgs.writeShellScript "statix-write" ''
+                rc=0
+                for f in "$@"; do
+                  case "$f" in
+                    *.nix) "${pkgs.statix}/bin/statix" fix "$f" || rc=1 ;;
+                  esac
+                done
+                exit "$rc"
+              ''}";
               language = "system";
-              pass_filenames = false;
+              pass_filenames = true;
             };
 
             trufflehog-verified = {
@@ -572,11 +578,6 @@
           checks = {
             # authelia-auth = import ./tests/authelia-auth.nix { inherit pkgs self; };
 
-            # anubis-integration = import ./tests/anubis-integration.nix {
-            #   inherit pkgs self;
-            # };
-            # anubis-proxy = import ./tests/anubis-proxy.nix { inherit pkgs self; };
-
             headscale-declarative = import ./tests/headscale-declarative.nix {
               inherit pkgs self;
             };
@@ -587,6 +588,17 @@
             git-hooks = self.inputs.git-hooks.lib.${system}.run {
               src = self;
               hooks = gitHooks;
+            };
+          }
+          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            # BedrockConnect is deliberately Linux-only (see the
+            # otherSkipNonLinux note in packages/default.nix), so this VM
+            # test can only evaluate on Linux; gating keeps flake checks
+            # alive on the darwin systems in defaultSystems. aarch64-linux
+            # evaluates but the NetherNet natives remain unexercised
+            # there — only x86_64-linux has a verified run.
+            bedrock-connect-integration = import ./tests/bedrock-connect-integration.nix {
+              inherit pkgs self;
             };
           };
 

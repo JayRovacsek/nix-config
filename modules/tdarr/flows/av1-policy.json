@@ -1,0 +1,78 @@
+{
+  "_note": "Bootstrap policy constants consumed by operators when authoring Tdarr FlowTemplates in the UI. Not automatically applied by Tdarr; keep in sync with flows/README.md checklist. Schema is repo-proprietary — do not expect upstream recognition. Version 2 adds a separate NVENC hardware-encoding domain alongside the existing SVT-AV1 software domain; all version-1 semantics are preserved unchanged.",
+  "version": 2,
+  "skipIfCodecAlreadyAv1": true,
+  "minSourceBitrateFloorMbps": { "movies": 2, "tv": 1 },
+  "minSavingPercentBeforeSwap": 10,
+  "deleteOriginalAfterSuccess": false,
+  "audioStrategy": "copy",
+  "libraries": ["movies", "tv"],
+  "encoderDomains": {
+    "software": {
+      "_domainNote": "Version-1 semantics retained intact. Owner decision stands: do not retune these integers silently; adjust after UAT batches per the standing provision posture.",
+      "encoderPreference": "svt-av1",
+      "crfTargets": { "movies": 24, "tv": 26 }
+    },
+    "nvenc": {
+      "_caution": "PROFILE SEEDS ARE CALIBRATION STARTING POINTS ONLY — LOW CONFIDENCE until locally validated on this fleet against the existing ten-percent minimum-saving floor. These are not prescriptions. Do not translate crfTargets integers into cq values: -cq is NOT on the x264/SVT-AV1 CRF scale. The zero '-b:v 0' entry prevents NVENC's implicit 2 Mb/s default b:v from capping quality; pairing cq with a fixed non-zero b:v renders cq moot.",
+      "profiles": {
+        "hdArchival": {
+          "domain": "hd",
+          "purpose": "HD-class library archival transcodes",
+          "videoArgsSeed": "-c:v av1_nvenc -preset p6 -tune hq -rc vbr -cq 32 -b:v 0",
+          "preset": "p6",
+          "tune": "hq",
+          "rc": "vbr",
+          "cqSweep": [30, 32, 34],
+          "bvZeroRequired": true
+        },
+        "uhdArchival": {
+          "domain": "uhd",
+          "purpose": "UHD-class library archival transcodes",
+          "videoArgsSeed": "-c:v av1_nvenc -preset p6 -rc vbr -cq 36 -b:v 0",
+          "preset": "p6",
+          "rc": "vbr",
+          "cqTarget": 36,
+          "bvZeroRequired": true
+        },
+        "qualityAnchor": {
+          "domain": "anchor",
+          "purpose": "High-fidelity anchor trial encodes",
+          "videoArgsSeed": "-c:v av1_nvenc -preset p7 -tune hq -rc vbr -cq 26 -b:v 0",
+          "preset": "p7",
+          "tune": "hq",
+          "rc": "vbr",
+          "cqTarget": 26,
+          "bvZeroRequired": true
+        },
+        "speedLowPower": {
+          "domain": "speed",
+          "purpose": "Throughput and low-power lean trials",
+          "videoArgsSeed": "-c:v av1_nvenc -preset p3 -tune hq -rc vbr -cq 36 -b:v 0",
+          "preset": "p3",
+          "tune": "hq",
+          "rc": "vbr",
+          "cqTarget": 36,
+          "bvZeroRequired": true
+        }
+      },
+      "_preflightRequirements": [
+        "Confirm av1_nvenc exists in-guest via ffmpeg -hide_banner -encoders | grep av1_nvenc plus a one-frame encode against the actual Tdarr node image (official docs smoke-test only hevc_nvenc).",
+        "MediaInfo-validate colour primaries/transfer characteristics/range retention through av1_nvenc on HDR trials; HDR metadata retention is currently UNPROVEN — keep deleteOriginalAfterSuccess false until validated.",
+        "Verify preset integer range and cq ceiling against the deployed build via -h encoder=av1_nvenc rather than assuming external documentation figures."
+      ],
+      "_workerRoutingNote": "Tdarr routes jobs to GPU workers by keyword presence (nvenc/cuda/vaapi) in the FFmpeg arguments; NVENC profiles must surface their encoder token in queued args for correct routing. See https://docs.tdarr.io/docs/nodes/workers",
+      "_references": [
+        "https://github.com/HaveAGitGat/Tdarr_Plugins/blob/master/FlowPluginsTs/CommunityFlowPlugins/tools/checkNodeHardwareEncoder/1.0.0/index.ts",
+        "https://docs.tdarr.io/docs/plugins/flow-plugins/index/ffmpegCommand/Set%20Video%20Encoder",
+        "https://salivity.github.io/ffmpeg/article/configure-av1-nvenc-rate-control-and-quality-in-ffmpeg",
+        "https://ffmpeg.org/ffmpeg-codecs.html",
+        "https://dev.to/masonwritescode/benchmark-nvenc-vs-cpu-transcoding-and-find-your-real-break-even-with-ffmpeg-5gg5",
+        "https://github.com/mafiosnik777/enhancr/discussions/29",
+        "https://github.com/dennix85/Tdarr-Handbrake-Flow",
+        "https://github.com/Smensink/tdarr-vmaf-av1-workflow",
+        "https://gist.github.com/Nicklas373/6cf92b3594561bff326697a93ffb2e5b"
+      ]
+    }
+  }
+}

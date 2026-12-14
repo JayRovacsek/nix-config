@@ -26,10 +26,6 @@ in
 
       dashboards.settings.providers = [
         {
-          name = "Blocky";
-          options.path = ./dashboards/blocky.json;
-        }
-        {
           name = "Blocky (v2)";
           options.path = ./dashboards/blocky-v2.json;
         }
@@ -48,6 +44,10 @@ in
         {
           name = "Container Load";
           options.path = ./dashboards/container-load.json;
+        }
+        {
+          name = "Nginx Access Logs";
+          options.path = ./dashboards/nginx.json;
         }
       ];
 

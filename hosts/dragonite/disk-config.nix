@@ -9,12 +9,17 @@
 
   boot.zfs.forceImportRoot = false;
 
+  # Paths interpolated from the canonical services.media.libraries record
+  # rather than retyped (codified 2026-12-14): owner/group compositions are
+  # unchanged — radarr/sonarr uid + media gid as before — and the
+  # downloads/music/nextcloud lines stay explicit per the owner-approved
+  # scope.
   systemd.tmpfiles.rules = with self.common.config.services; [
     "z /srv/downloads 0750 ${toString deluge.users.deluge.uid} ${toString media.groups.media.gid} -"
-    "z /srv/movies 0750 ${toString radarr.users.radarr.uid} ${toString media.groups.media.gid} -"
+    "z ${media.libraries.movies.path} 0750 ${toString radarr.users.radarr.uid} ${toString media.groups.media.gid} -"
     "z /srv/music 0750 ${toString lidarr.users.lidarr.uid} ${toString media.groups.media.gid} -"
     "z /srv/nextcloud 0750 ${toString nextcloud.users.users.nextcloud.uid} ${toString nextcloud.users.groups.nextcloud.gid} -"
-    "z /srv/tv 0750 ${toString sonarr.users.sonarr.uid} ${toString media.groups.media.gid} -"
+    "z ${media.libraries.tv.path} 0750 ${toString sonarr.users.sonarr.uid} ${toString media.groups.media.gid} -"
   ];
 
   disko.devices = {

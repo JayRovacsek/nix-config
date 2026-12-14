@@ -1,344 +1,134 @@
+# Host-local wiring for dragonite's MIXED guest fleet.
+#
+# Phase 3 of the guest backend abstraction plan (Task 3.1 + G2 finding 1):
+# the guest rosters are DERIVED from the shared inventory
+# (common/config.nix) — every fleet guest DECLARES its backend there
+# ("container" | "microvm"), and this module partitions the inventory into
+# the two adapter rosters instead of hardcoding names. The post-af8067c3
+# twenty-name container roster (weezing = the tdarr controller/worker guest)
+# is reproduced exactly: those twenty entries declare backend = "container",
+# every other inventory entry declares nothing and joins no fleet.
+#
+# Both host adapters are imported from here. The MICROVM-side import is
+# CONDITIONAL on a non-empty microvm roster, deliberately: the pinned
+# upstream host module (microvm.host.enable defaults true) adds real system
+# surface unconditionally — kernel modules tap/vhost_net, the microvm
+# system user, the qemu-bridge-helper setuid wrapper, /etc/qemu/bridge.conf,
+# KSM, and the microvm@* template units — so importing it with an empty
+# roster would drift dragonite's toplevel away from the container-only
+# baseline the owner ruling mandates (single-cutover principle). Flip a
+# guest's `backend` to "microvm" in the inventory and the adapter activates
+# on the next rebuild; flip it back and the wiring disappears with zero
+# residue. The exactly-one-backend assertions below still police the
+# partition while the roster is empty.
+#
+# Assertion mechanics (lessons recorded in the handoff chain): records are
+# strict { assertion, message } sets — bare booleans are a trap at this pin
+# (.tmp/g2-remediation-notes.md, mechanism-deviation note) — and they are
+# forced when the toplevel derivation is built (G1 fire-test lesson: light
+# probes never force assertions).
 {
   config,
-  lib,
-  pkgs,
   self,
+  lib,
   ...
 }:
 let
-  containerHostnames = builtins.attrNames config.containers;
+  inherit (self.lib) guest-contract;
 
-  path-file = s: lib.last (lib.splitString "/" s);
+  inventory = self.common.config.hosts;
 
-  agenixRules = builtins.foldl' (
-    acc: container:
-    acc
-    ++ (builtins.map (
-      y:
-      "C /agenix/${config.containers.${container}.config.systemd.machineId}/${path-file y} - - - - ${y}"
-    ) config.containers.${container}.config.age.identityPaths)
-  ) [ ] containerHostnames;
+  # Derived rosters. guest-contract.backends-of validates every declared
+  # backend value (and memoryMb positivity) across the whole inventory,
+  # failing loudly on any offender — a typo can never silently orphan a
+  # guest.
+  containerNames = guest-contract.backends-of "container";
+  microvmNames = guest-contract.backends-of "microvm";
 
-  parent = "10-wired";
-
-  inherit (lib)
-    mapAttrsToList
-    concatLists
-    unique
-    ;
-
-  # ---------------------------------------------------------------------------
-  # Per-container state directories
-  #
-  # Ephemeral containers rebuild /etc from their derivation on every start,
-  # so any FHS file that must survive a restart is kept on dragonite under
-  # /var/lib/$HOSTNAME, mirroring the FHS layout, and bind-mounted into the
-  # container at its canonical path. Only curated files are mapped - never
-  # the container's whole root - and the set is extensible: extend
-  # `stateFilesFor` below (or a host's `shares`) to retain further FHS paths.
-  #
-  # This mirrors the microvm convention in modules/impermanence (per-guest
-  # state keyed by machine id); containers use the hostname so the layout
-  # stays discoverable.
-  # ---------------------------------------------------------------------------
-
-  # The container's own evaluated config (machine-id, ssh keys, ...).
-  containerConfig = name: config.containers.${name}.config or { };
-
-  # FHS files every container retains, as { name -> { path, mode, content } }.
-  # The machine-id is the repo standard (md5 of hostname via the
-  # systemd.machineId option). ssh host keys are included when the shared
-  # inventory (common/config.nix) declares a publicHostKey for the host;
-  # the keypair itself is generated and owned on dragonite (secrets never
-  # live in this repo), so those entries carry no store source
-  # (content = null) and are bind-mounted exactly as they exist on disk.
-  stateFilesFor =
-    name:
-    let
-      cfg = containerConfig name;
-      machineId = cfg.systemd.machineId or (builtins.hashString "md5" name);
-      hasSshKeys = (self.common.config.hosts.${name}.publicHostKey or null) != null;
-    in
-    {
-      machineId = {
-        path = "etc/machine-id";
-        mode = "0644";
-        content = pkgs.writeText "machine-id-${name}" "${machineId}\n";
-      };
-    }
-    // lib.optionalAttrs hasSshKeys {
-      sshHostKey = {
-        path = "etc/ssh/ssh_host_ed25519_key";
-        mode = "0600";
-        content = null;
-      };
-      sshHostKeyPub = {
-        path = "etc/ssh/ssh_host_ed25519_key.pub";
-        mode = "0644";
-        content = null;
-      };
-    };
-
-  # Seed the store-backed state files on dragonite. `C` copies from the
-  # store only when the path is absent, so on-disk rotations survive rebuilds
-  # (same semantics as the agenix identity rules above). Entries without a
-  # store source (host-managed ssh keys) are skipped.
-  stateFileRules = concatLists (
-    map (
-      name:
-      mapAttrsToList (_n: f: "C /var/lib/${name}/${f.path} ${f.mode} root root - - ${f.content}") (
-        lib.filterAttrs (_n: f: f.content != null) (stateFilesFor name)
-      )
-    ) containerHostnames
-  );
-
-  # Host paths of the state files; excluded from the `d` directory rules
-  # below since they are files, not directories.
-  stateHostPaths = name: mapAttrsToList (_n: f: "/var/lib/${name}/${f.path}") (stateFilesFor name);
-
-  # Extract all bind mount host paths from all containers. Device nodes and
-  # runtime paths (/dev/*, /run/*) are excluded: they already exist on the
-  # host, and a tmpfiles `d` rule would chmod live device nodes (breaking
-  # access for service users), so only data directories are seeded.
-  bindMountHostPaths =
-    builtins.filter
-      (path: builtins.isString path && !(lib.hasPrefix "/dev/" path || lib.hasPrefix "/run/" path))
-      (
-        unique (
-          concatLists (
-            mapAttrsToList (
-              containerName: containerCfg:
-              builtins.filter (path: !(builtins.elem path (stateHostPaths containerName))) (
-                mapAttrsToList (_mountName: mountCfg: mountCfg.hostPath) (containerCfg.bindMounts or { })
-              )
-            ) (config.containers or { })
-          )
-        )
-      );
-
-  varLibRules = builtins.map (path: "d ${path} 0755 root root - -") bindMountHostPaths;
-
-  partyMembers = [
-    "bellsprout"
-    "clefairy"
-    "goldeen"
-    "hoothoot"
-    "igglybuff"
-    "machop"
-    "mankey"
-    "meowth"
-    "mr-mime"
-    "natu"
-    "nidoking"
-    "nidorina"
-    "nidorino"
-    "oddish"
-    "poliwag"
-    "porygon"
-    "slowpoke"
-    "staryu"
-    "tentacruel"
-  ];
-
-  partyCommonConfigs = builtins.filter (x: builtins.elem x.hostname partyMembers) (
-    builtins.attrValues self.common.config.hosts
-  );
-
-  partyVlans = builtins.filter (
-    x: builtins.elem x.name (builtins.map (x: x.vlan) partyCommonConfigs)
-  ) self.common.config.networks;
-
-  vlans = builtins.map (x: {
-    inherit (x) name vlan-tag;
-    bridge = "br-${x.name}";
-  }) partyVlans;
-
-  party = builtins.map (x: {
-    name = x.hostname;
-    inherit (x) macAddress vlan shares;
-    container = x.container or { };
-  }) partyCommonConfigs;
-
-  # ---------------------------------------------------------------------------
-  # Per-container resource limits
-  #
-  # The containers module invokes systemd-nspawn with --keep-unit, which
-  # disables --property= (systemd-nspawn(1)), so limits cannot be passed as
-  # nspawn flags. With --keep-unit the payload runs in the container@<name>
-  # service's own cgroup, so cpuQuota/memoryMax declared under a host's
-  # `container` config are applied as properties on that unit instead.
-  # ---------------------------------------------------------------------------
-
-  limitProperties = {
-    cpuQuota = "CPUQuota";
-    memoryMax = "MemoryMax";
-  };
-
-  containerServiceLimits = builtins.foldl' (
-    acc: pokemon:
-    let
-      limits = builtins.intersectAttrs limitProperties pokemon.container;
-    in
-    lib.recursiveUpdate acc (
-      lib.optionalAttrs (limits != { }) {
-        "container@${pokemon.name}".serviceConfig = lib.mapAttrs' (
-          opt: value: lib.nameValuePair limitProperties.${opt} value
-        ) limits;
-      }
+  # Inventory memoryMb hints feed the microvm adapter's memOverrides sizing
+  # seam (the adapters stay dumb per the Phase 2 handoff). The adapter
+  # reconciles effective sizing against each guest's container.memoryMax
+  # cap at eval time (G2 finding 1 resolution).
+  memOverrides = lib.listToAttrs (
+    lib.filter (hint: hint.value != null) (
+      map (name: {
+        inherit name;
+        value = inventory.${name}.memoryMb or null;
+      }) microvmNames
     )
-  ) { } party;
+  );
 
-  # Stale-veth cleanup: nixos-containers adds --network-veth when localMacAddress
-  # is set, but its own preStart only deletes a stale vb-<name> when
-  # hostAddress/localAddress are set (not for our hostBridge+macAddress config).
-  # After an unclean stop the veth survives and every restart collides with it
-  # ("Failed to add new veth interfaces ... File exists"). Delete it unconditionally
-  # before start, replicating the cleanup the upstream gate omits.
-  containerVethCleanup = builtins.foldl' (
-    acc: pokemon:
-    lib.recursiveUpdate acc {
-      "container@${pokemon.name}".serviceConfig.ExecStartPre = lib.mkBefore [
-        (pkgs.writeShellScript "container-clean-veth-${pokemon.name}" ''
-          ${pkgs.iproute2}/bin/ip link del "vb-${pokemon.name}" 2>/dev/null || true
-          ${pkgs.iproute2}/bin/ip link del "ve-${pokemon.name}" 2>/dev/null || true
-        '')
-      ];
-    }
-  ) { } party;
+  # The microvm-side wiring module, imported ONLY when the microvm roster is
+  # non-empty (see header): carries the adapter import plus the roster and
+  # sizing assignments, whose options only exist once the adapter is in the
+  # module set.
+  microvmWiring = {
+    imports = [ self.nixosModules.microvm-host ];
+    config.microvm-host = {
+      guests = microvmNames;
+      inherit memOverrides;
+      # Exactly-one-adapter parent emission — the collision guard's
+      # sanctioned resolution #2 (.tmp/phase2-notes.md §seam item 5
+      # predicted this would be needed at Task 3.1: any dragonite VLAN
+      # serves guests on BOTH backends the moment one is flipped, and the
+      # shared fragment's parent attachments accumulate via ++ per
+      # adapter). container-host — imported unconditionally on this host —
+      # owns the "10-wired" parent attachments; the adapter's
+      # parentCoverageAssertions fail loudly if the delegation would ever
+      # leave a roster VLAN unattached.
+      emitParentVlanAttachments = false;
+    };
+  };
 in
 {
-  systemd.tmpfiles.rules = varLibRules ++ agenixRules ++ stateFileRules;
+  imports = [
+    self.nixosModules.container-host
+  ]
+  ++ lib.optionals (microvmNames != [ ]) [ microvmWiring ];
 
-  systemd.services = lib.recursiveUpdate containerServiceLimits containerVethCleanup;
+  # The container roster remains the adapter's injection point; it is now
+  # inventory-derived rather than hand-listed. container-host's silent
+  # unknown-name skip is preserved for other consumers — on dragonite the
+  # assertions below make hand-editing the roster a loud eval failure
+  # instead, because the inventory is the single source of truth here.
+  # NB: assigned INSIDE the explicit config attrset — a module may not mix
+  # top-level option shorthand (container-host.*) with an explicit `config`
+  # key (the module system rejects the mixture outright).
+  config = {
+    container-host = {
+      guests = containerNames;
+    };
 
-  containers = builtins.foldl' (
-    acc: pokemon:
-    lib.recursiveUpdate acc {
-      "${pokemon.name}" =
-        (builtins.removeAttrs pokemon.container (builtins.attrNames limitProperties))
-        // {
-          autoStart = true;
-
-          ephemeral = true;
-
-          privateNetwork = true;
-
-          localMacAddress = pokemon.macAddress;
-          hostBridge = "br-${pokemon.vlan}";
-
-          bindMounts =
-            (pokemon.container.bindMounts or { })
-            // {
-              agenix = {
-                hostPath = "/agenix/${builtins.hashString "md5" pokemon.name}";
-                mountPoint = "/agenix";
-                isReadOnly = false;
-              };
-            }
-            // lib.mapAttrs' (
-              _name: f:
-              lib.nameValuePair _name {
-                hostPath = "/var/lib/${pokemon.name}/${f.path}";
-                mountPoint = "/${f.path}";
-                isReadOnly = true;
-              }
-            ) (stateFilesFor pokemon.name)
-            //
-              (builtins.foldl' (
-                acc: share:
-                acc
-                // {
-                  "${share.name}" = {
-                    inherit (share)
-                      hostPath
-                      mountPoint
-                      isReadOnly
-                      ;
-                  };
-                }
-              ) { })
-                pokemon.shares;
-
-          specialArgs = { inherit self; };
-
-          config = _: {
-            nixpkgs.config = {
-              allowUnfree = lib.mkForce true;
-              cudaSupport = true;
-            };
-            age = {
-              identityPaths = [
-                "/agenix/id-ed25519-${pokemon.name}-primary"
-              ];
-            };
-            container-guest.stateBindMounts = true;
-            imports = [ ../${pokemon.name} ];
-          };
-        };
-    }
-  ) { } party;
-
-  systemd.network = {
-    #
-    # VLAN devices
-    #
-    netdevs = builtins.foldl' (
-      acc: vlan:
-      lib.recursiveUpdate acc {
-
-        #
-        # VLAN netdev
-        #
-        "00-${vlan.name}" = {
-          netdevConfig = {
-            Kind = "vlan";
-            Name = vlan.name;
-          };
-
-          vlanConfig.Id = vlan.vlan-tag;
-        };
-
-        #
-        # Bridge netdev
-        #
-        "10-${vlan.bridge}" = {
-          netdevConfig = {
-            Kind = "bridge";
-            Name = vlan.bridge;
-          };
-        };
+    assertions = [
+      # (a) Exactly-one-backend, at the derivation level: the two derived
+      # rosters are disjoint by partition construction (an inventory entry
+      # declares exactly one backend); this asserts the partition itself
+      # as belt-and-braces against a future derivation bug, naming any
+      # guest that somehow resolves to both sets. NB: lib.disjointList does
+      # NOT exist at this nixpkgs pin (verified empirically) —
+      # intersectLists == [ ] is the same test with helpers that do.
+      {
+        assertion = lib.intersectLists containerNames microvmNames == [ ];
+        message = "dragonite: guest fleet partition VIOLATED — these guests resolve to BOTH backend sets (${builtins.toJSON (lib.intersectLists containerNames microvmNames)}). Each guest may appear in exactly one backend (plan §3 single-inventory/disjoint-sets invariant; Task 3.1). Fix the backend declarations in common/config.nix.";
       }
-    ) { } vlans;
-
-    networks = builtins.foldl' (
-      acc: vlan:
-      lib.recursiveUpdate acc {
-
-        #
-        # Parent NIC gets VLAN attached
-        #
-        "${parent}" = {
-          vlan = (acc.${parent}.vlan or [ ]) ++ [ vlan.name ];
-        };
-
-        #
-        # VLAN interface joins bridge
-        #
-        "20-${vlan.name}" = {
-          matchConfig.Name = vlan.name;
-
-          networkConfig = {
-            Bridge = vlan.bridge;
-          };
-        };
-
-        #
-        # Bridge config
-        #
-        "30-${vlan.bridge}" = {
-          matchConfig.Name = vlan.bridge;
-        };
+      # (a′)+(b) The CONTAINER adapter's final roster must EQUAL the
+      # inventory-derived container set. The derived sets consist of
+      # inventory keys by construction, so equality subsumes the subset
+      # requirement; it also catches manual additions/removals/merges of
+      # the roster option (list assignments CONCATENATE across modules),
+      # naming every drifting guest in both directions.
+      {
+        assertion = config.container-host.guests == containerNames;
+        message = "dragonite: container-host.guests (${builtins.toJSON config.container-host.guests}) has DRIFTED from the inventory-derived container roster (${builtins.toJSON containerNames}) — extra=${builtins.toJSON (lib.subtractLists containerNames config.container-host.guests)}, missing=${builtins.toJSON (lib.subtractLists config.container-host.guests containerNames)}. Declare/remove `backend` entries in common/config.nix instead of editing rosters by hand (unknown names would be silently skipped by the adapter; dragonite demands loudness).";
       }
-    ) { } vlans;
+    ]
+    ++ lib.optionals (microvmNames != [ ]) [
+      # Mirror guard for the microvm side, assertable only when the
+      # adapter (and hence its options) are imported.
+      {
+        assertion = config.microvm-host.guests == microvmNames;
+        message = "dragonite: microvm-host.guests (${builtins.toJSON config.microvm-host.guests}) has DRIFTED from the inventory-derived microvm roster (${builtins.toJSON microvmNames}) — extra=${builtins.toJSON (lib.subtractLists microvmNames config.microvm-host.guests)}, missing=${builtins.toJSON (lib.subtractLists config.microvm-host.guests microvmNames)}. Declare/remove `backend` entries in common/config.nix instead of editing rosters by hand.";
+      }
+    ];
   };
 }
