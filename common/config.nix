@@ -45,13 +45,11 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:04:83";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [ "tv" ];
       shares = [
-        {
-          hostPath = "/srv/tv";
-          isReadOnly = false;
-          mountPoint = "/srv/tv";
-          name = "tv";
-        }
         {
           hostPath = "/var/lib/sonarr";
           isReadOnly = false;
@@ -214,19 +212,14 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:32:02";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [
+        "movies"
+        "tv"
+      ];
       shares = [
-        {
-          hostPath = "/srv/movies";
-          isReadOnly = false;
-          mountPoint = "/srv/movies";
-          name = "movies";
-        }
-        {
-          hostPath = "/srv/tv";
-          isReadOnly = false;
-          mountPoint = "/srv/tv";
-          name = "tv";
-        }
         {
           hostPath = "/srv/music";
           isReadOnly = false;
@@ -721,19 +714,14 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:04:8b";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [
+        "tv"
+        "movies"
+      ];
       shares = [
-        {
-          hostPath = "/srv/tv";
-          isReadOnly = false;
-          mountPoint = "/srv/tv";
-          name = "tv";
-        }
-        {
-          hostPath = "/srv/movies";
-          isReadOnly = false;
-          mountPoint = "/srv/movies";
-          name = "movies";
-        }
         {
           hostPath = "/var/lib/bazarr";
           isReadOnly = false;
@@ -781,13 +769,11 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:04:84";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [ "movies" ];
       shares = [
-        {
-          hostPath = "/srv/movies";
-          isReadOnly = false;
-          mountPoint = "/srv/movies";
-          name = "movies";
-        }
         {
           hostPath = "/var/lib/radarr";
           isReadOnly = false;
@@ -1081,8 +1067,9 @@ _: {
         # Authority: docs/superpowers/plans/2026-12-13-tdarr-controller-worker-split.md §D4.
       };
       hostname = "weezing";
-      # Projection in hosts/dragonite/containers.nix inherits macAddress,
+      # Projection in the container-host party roster inherits macAddress,
       # vlan and shares unconditionally — all three MUST be present.
+      # mediaLibraries is the optional library expansion declared below.
       ips = [
         {
           address = "192.168.50.3";
@@ -1090,19 +1077,14 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:32:03";
+      # Declared library names expand through the guest-contract synthesis
+      # into the shares below; the canonical roots are solely recorded at
+      # services.media.libraries (standing owner-approved scope rule).
+      mediaLibraries = [
+        "movies"
+        "tv"
+      ];
       shares = [
-        {
-          hostPath = "/srv/movies";
-          isReadOnly = false;
-          mountPoint = "/srv/movies";
-          name = "movies";
-        }
-        {
-          hostPath = "/srv/tv";
-          isReadOnly = false;
-          mountPoint = "/srv/tv";
-          name = "tv";
-        }
         {
           hostPath = "/var/lib/tdarr";
           isReadOnly = false;
@@ -1368,6 +1350,20 @@ _: {
             "media"
             "jay"
           ];
+        };
+      };
+      # Canonical media-library roots: the SOLE site recording these host
+      # paths. Consumed by the guest-contract share synthesis (via each
+      # guest's mediaLibraries declaration) and by dragonite's host tmpfiles
+      # z-lines. Attrs keyed by name, alphabetical; the schema extends to
+      # further libraries (downloads, music) per the standing owner-approved
+      # scope rule — owner-approved scope remains movies + tv only.
+      libraries = {
+        movies = {
+          path = "/srv/movies";
+        };
+        tv = {
+          path = "/srv/tv";
         };
       };
       users = {
