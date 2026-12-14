@@ -99,9 +99,10 @@ in
       # Registration key joining this node as tag:ai on the headscale control
       # server (persistent join, ephemeral off — the tag side is seeded by
       # headscale's pre-auth configuration; the tailnet-only hard constraint
-      # forbids funnel/openTunnel on this client). Ownership and mode are
-      # supplied by the tailscale module (root/0400 when no local headscale),
-      # hence the bare file reference here.
+      # forbids funnel/openTunnel on this client). Group and mode are
+      # supplied by the tailscale module (numeric gid "0" / 0400 when no
+      # local headscale); owner falls through to the agenix default — hence
+      # the bare file reference here.
       tailnet-preauth = {
         file = ../../secrets/tailscale/preauth-ai.age;
       };
