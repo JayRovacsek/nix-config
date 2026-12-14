@@ -15,6 +15,7 @@ in
     agenix
     alloy
     container-guest
+    immich
     nextcloud
     nginx
     nix-topology
