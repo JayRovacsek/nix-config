@@ -9,6 +9,10 @@ let
     dragonite-primary-key
     dragonite-secondary-key
   ];
+  hardware-token-keys = with keys; [
+    hardware-token-primary-key
+    hardware-token-secondary-key
+  ];
   jigglypuff-keys = with keys; [
     jigglypuff-primary-key
     jigglypuff-secondary-key
@@ -79,6 +83,7 @@ let
   ];
 
   # Group keys by function
+  ai-keys = magikarp-keys ++ hardware-token-keys;
   admin-keys = alakazam-keys ++ dragonite-keys ++ gastly-keys ++ magikarp-keys;
   auth-keys = nidorina-keys ++ magikarp-keys;
   dns-keys = igglybuff-keys ++ jigglypuff-keys ++ magikarp-keys;
@@ -99,6 +104,11 @@ let
 in
 {
   ## Tailscale preauth keys
+  # magikarp decrypts this to seed tag:ai into the database; missingno
+  # decrypts it as its client authKeyFile via the hardware-token
+  # identities. Personal keys stay out of the secrets/tailscale groups —
+  # recovery recipients live on the password secret instead.
+  "preauth-ai.age".publicKeys = ai-keys;
   "preauth-admin.age".publicKeys = admin-keys;
   "preauth-auth.age".publicKeys = auth-keys;
   "preauth-dns.age".publicKeys = dns-keys;
