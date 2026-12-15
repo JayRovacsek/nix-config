@@ -4,8 +4,11 @@
 # Criteria: (1) name-collision false positives confirmed against OSV package data or provenance;
 #           (2) low risk in isolation — not in KEV, EPSS < 0.05, CVSS < 7.0;
 #           (3) AV:N library/toolchain entries with no standalone network listener;
-#           (4) CVEs the nixpkgs security tracker marks as not affecting nixpkgs.
+#           (4) CVEs the nixpkgs security tracker marks as not affecting nixpkgs; and
+#           (5) KEV-flagged CVEs demonstrably fixed in the shipped version by primary-source
+#               evidence (upstream release notes / GHSA), user-adjudicated.
 # Each entry carries the concrete evidence in its comment.
+
 
 ["Diff-1.0.2"]
 cve = ["CVE-2024-13278","CVE-2026-73478"]
@@ -22,6 +25,10 @@ comment = ["disputed and low risk in isolation: CVE-2021-28794 concerns the shel
 ["ada-4.0.0"]
 cve = ["CVE-2024-9410"]
 comment = ["low risk in isolation: CVE-2024-9410 epss=0.003310000 percentile=0.264720000 cvss=5.3, not in CISA KEV"]
+
+["async-2.2.6"]
+cve = ["CVE-2021-43138"]
+comment = ["name-collision false positive: CVE-2021-43138 affects the JavaScript async package (npm/node, mapValues prototype pollution); ours is Haskell async 2.2.6 built by ghc-9.10.3 (generic-builder drv inputs); scores pertain to the JS CPE; epss=0.033460000 percentile=0.892280000 cvss=7.8, not in CISA KEV, tracker=not_in_tracker"]
 
 ["avahi-0.8"]
 cve = ["CVE-2025-59529"]
@@ -40,8 +47,12 @@ cve = ["CVE-2026-56390"]
 comment = ["low risk in isolation: CVE-2026-56390 epss=0.001250000 percentile=0.021570000 cvss=6.3, not in CISA KEV"]
 
 ["bolt-0.9.8"]
-cve = ["CVE-2023-5214"]
-comment = ["low risk in isolation: CVE-2023-5214 epss=0.004470000 percentile=0.393970000 cvss=6.5, not in CISA KEV"]
+cve = ["CVE-2021-27367","CVE-2023-5214","CVE-2025-34086"]
+comment = ["low risk in isolation: CVE-2023-5214 epss=0.004470000 percentile=0.393970000 cvss=6.5, not in CISA KEV","name-collision false positive: CVE-2021-27367 targets Bolt CMS (PHP) before 4.1.13 (FileEditController/FilemanagerController directory traversal); ours is GNOME bolt (Thunderbolt handler), proven by drv inputs (umockdev, docbook, ninja, libxslt); hosts grimer+missingno; scores pertain to the Bolt CMS CPE; epss=0.017680000 percentile=0.791840000 cvss=7.5, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2025-34086 targets Bolt CMS (PHP) 3.7.0 and earlier (authenticated RCE chain); ours is GNOME bolt (Thunderbolt handler), proven by drv inputs; scores pertain to the Bolt CMS CPE; epss=0.173830000 percentile=0.972470000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker"]
+
+["brotli-1.2.1"]
+cve = ["CVE-2026-111497"]
+comment = ["KEV-flagged but verified fixed in the shipped version (user-adjudicated 2026-12-16, criterion 5): upstream google/brotli v1.2.1 release notes list CVE-2026-111497 as fixed (GHSA-9v8h-qqgm-4m35); NVD affected range is 1.0.3 through 1.2.0 and NVD configurations is null (no CPE ranges, explaining the scanner flag on 1.2.1); the KEV entry itself links the v1.2.1 tag; fleet runs brotli-1.2.1 on all 43 hosts; tracker published NIXPKGS-2026-3162 = the 1.2.0-to-1.2.1 bump already inside the 2026-12-08 pin"]
 
 ["capstone-5.0.9"]
 cve = ["CVE-2025-67873","CVE-2025-68114"]
@@ -67,13 +78,9 @@ comment = ["low risk in isolation: CVE-2026-111124 epss=0.002380000 percentile=0
 cve = ["CVE-2026-67216","CVE-2026-67217"]
 comment = ["low risk in isolation: CVE-2026-67216 epss=0.006450000 percentile=0.516940000 cvss=5.9, not in CISA KEV","low risk in isolation: CVE-2026-67217 epss=0.004330000 percentile=0.380430000 cvss=5.3, not in CISA KEV"]
 
-["commonmark-0.2.6.1"]
-cve = ["CVE-2026-30838","CVE-2026-86430"]
-comment = ["low risk in isolation: CVE-2026-30838 epss=0.002450000 percentile=0.157300000 cvss=6.1, not in CISA KEV","nixpkgs security tracker rejected this CVE as not affecting nixpkgs (not_in_nixpkgs); see https://tracker.security.nixos.org/api/v1/suggestions/by-cve/CVE-2026-86430"]
-
-["cups-2.4.19"]
-cve = ["CVE-2022-26691","CVE-2026-107885","CVE-2026-107886","CVE-2026-107888","CVE-2026-107890","CVE-2026-55453","CVE-2026-55467","CVE-2026-55480","CVE-2026-61702"]
-comment = ["low risk in isolation: CVE-2022-26691 epss=0.005950000 percentile=0.491750000 cvss=6.7, not in CISA KEV","low risk in isolation: CVE-2026-107885 epss=0.001470000 percentile=0.039010000 cvss=3.3, not in CISA KEV","low risk in isolation: CVE-2026-107886 epss=0.002410000 percentile=0.152160000 cvss=2.3, not in CISA KEV","low risk in isolation: CVE-2026-107888 epss=0.001330000 percentile=0.027850000 cvss=5.1, not in CISA KEV","low risk in isolation: CVE-2026-107890 epss=0.001490000 percentile=0.040400000 cvss=3.3, not in CISA KEV","low risk in isolation: CVE-2026-55453 epss=0.001950000 percentile=0.090150000 cvss=3.3, not in CISA KEV","low risk in isolation: CVE-2026-55467 epss=0.001820000 percentile=0.077150000 cvss=2.5, not in CISA KEV","low risk in isolation: CVE-2026-55480 epss=0.002020000 percentile=0.100240000 cvss=5.7, not in CISA KEV","low risk in isolation: CVE-2026-61702 epss=0.004240000 percentile=0.372310000 cvss=5.3, not in CISA KEV"]
+["commonmark-0.3"]
+cve = ["CVE-2026-86430"]
+comment = ["name-collision false positive: CVE-2026-86430 affects league/commonmark (PHP) before 2.9.1 (fenced-code-block / reference-label / emphasis-delimiter DoS), not this package; closes the 2026-12-11 applicability TODO; epss=0.003690000 percentile=0.326610000 cvss=7.5, not in CISA KEV, tracker=rejected/not_in_nixpkgs"]
 
 ["cups-2.4.20"]
 cve = ["CVE-2022-26691"]
@@ -82,10 +89,6 @@ comment = ["low risk in isolation: CVE-2022-26691 epss=0.005950000 percentile=0.
 ["curl-0.4.49"]
 cve = ["CVE-2022-27776","CVE-2022-32206","CVE-2022-32221","CVE-2022-35252","CVE-2022-43552","CVE-2023-28320","CVE-2023-28321","CVE-2023-28322"]
 comment = ["low risk in isolation: CVE-2022-27776 epss=0.040980000 percentile=0.909080000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-35252 epss=0.041000000 percentile=0.909150000 cvss=3.7, not in CISA KEV","low risk in isolation: CVE-2022-43552 epss=0.027660000 percentile=0.865600000 cvss=5.9, not in CISA KEV","low risk in isolation: CVE-2023-28320 epss=0.026580000 percentile=0.859580000 cvss=5.9, not in CISA KEV","low risk in isolation: CVE-2023-28321 epss=0.018060000 percentile=0.790100000 cvss=5.9, not in CISA KEV","low risk in isolation: CVE-2023-28322 epss=0.022110000 percentile=0.829460000 cvss=3.7, not in CISA KEV","provenance false positive: this derivation is the Rust curl crate vendored by prefetch-npm-deps (chain: llama-cpp -> npm-config-hook -> prefetch-npm-deps -> cargo-vendor-dir), not HTTP curl; CVE-2022-32206 affects HTTP curl <=7.83.1","provenance false positive: this derivation is the Rust curl crate vendored by prefetch-npm-deps (chain: llama-cpp -> npm-config-hook -> prefetch-npm-deps -> cargo-vendor-dir), not HTTP curl; CVE-2022-32221 affects HTTP curl <=7.83.1"]
-
-["dash-0.5.13.5"]
-cve = ["CVE-2024-21485"]
-comment = ["low risk in isolation: CVE-2024-21485 epss=0.014750000 percentile=0.743700000 cvss=6.5, not in CISA KEV"]
 
 ["dash-0.5.13.6"]
 cve = ["CVE-2024-21485"]
@@ -98,10 +101,6 @@ comment = ["low risk in isolation: CVE-2022-42010 epss=0.011210000 percentile=0.
 ["dbus-1"]
 cve = ["CVE-2022-42010","CVE-2022-42011","CVE-2022-42012"]
 comment = ["low risk in isolation: CVE-2022-42010 epss=0.011210000 percentile=0.668720000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-42011 epss=0.017680000 percentile=0.785560000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-42012 epss=0.017680000 percentile=0.785560000 cvss=6.5, not in CISA KEV"]
-
-["dhcpcd-10.3.2"]
-cve = ["CVE-2026-56113","CVE-2026-56114","CVE-2026-56116","CVE-2026-56117"]
-comment = ["low risk in isolation: CVE-2026-56113 epss=0.001750000 percentile=0.069660000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2026-56114 epss=0.001750000 percentile=0.069660000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2026-56116 epss=0.001880000 percentile=0.082600000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-56117 epss=0.000930000 percentile=0.005270000 cvss=4.7, not in CISA KEV"]
 
 ["diff-0.1.13"]
 cve = ["CVE-2024-13278","CVE-2026-73478"]
@@ -123,10 +122,6 @@ comment = ["low risk in isolation: CVE-2025-25468 epss=0.003810000 percentile=0.
 cve = ["CVE-2025-68146","CVE-2026-112909","CVE-2026-22701"]
 comment = ["low risk in isolation: CVE-2025-68146 epss=0.002040000 percentile=0.101950000 cvss=6.3, not in CISA KEV","low risk in isolation: CVE-2026-112909 epss=0.002200000 percentile=0.124660000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-22701 epss=0.001270000 percentile=0.023000000 cvss=5.3, not in CISA KEV"]
 
-["firefox-161.0.1"]
-cve = ["CVE-2026-147102","CVE-2026-147104","CVE-2026-147106","CVE-2026-147126","CVE-2026-147127","CVE-2026-147138"]
-comment = ["low risk in isolation: CVE-2026-147102 epss=0.005960000 percentile=0.501060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-147104 epss=0.005960000 percentile=0.501060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-147106 epss=0.005960000 percentile=0.501060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-147126 epss=0.002930000 percentile=0.233520000 cvss=4.2, not in CISA KEV","low risk in isolation: CVE-2026-147127 epss=0.002930000 percentile=0.233510000 cvss=4.2, not in CISA KEV","low risk in isolation: CVE-2026-147138 epss=0.005210000 percentile=0.458540000 cvss=6.5, not in CISA KEV"]
-
 ["gcc-10.4.0"]
 cve = ["CVE-2023-4039"]
 comment = ["low risk in isolation: CVE-2023-4039 epss=0.010360000 percentile=0.645760000 cvss=4.8, not in CISA KEV"]
@@ -144,12 +139,8 @@ cve = ["CVE-2023-4039"]
 comment = ["low risk in isolation: CVE-2023-4039 epss=0.010360000 percentile=0.645760000 cvss=4.8, not in CISA KEV"]
 
 ["gimp-3.2.8"]
-cve = ["CVE-2026-78475","CVE-2026-79902","CVE-2026-80101","CVE-2026-82324","CVE-2026-82328","CVE-2026-82330","CVE-2026-82343"]
-comment = ["low risk in isolation: CVE-2026-78475 epss=0.002640000 percentile=0.183140000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-79902 epss=0.002660000 percentile=0.187600000 cvss=5.5, not in CISA KEV","low risk in isolation: CVE-2026-80101 epss=0.002340000 percentile=0.141710000 cvss=4.4, not in CISA KEV","low risk in isolation: CVE-2026-82324 epss=0.001850000 percentile=0.080140000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-82328 epss=0.001840000 percentile=0.078520000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-82330 epss=0.002640000 percentile=0.183140000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-82343 epss=0.001830000 percentile=0.077950000 cvss=6.1, not in CISA KEV"]
-
-["git-2.56.0"]
-cve = ["CVE-2021-21684","CVE-2022-36884","CVE-2022-38663"]
-comment = ["low risk in isolation: CVE-2021-21684 epss=0.012420000 percentile=0.698120000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2022-36884 epss=0.010890000 percentile=0.660710000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2022-38663 epss=0.009670000 percentile=0.625080000 cvss=6.5, not in CISA KEV"]
+cve = ["CVE-2026-78475"]
+comment = ["low risk in isolation: CVE-2026-78475 epss=0.002640000 percentile=0.183140000 cvss=6.1, not in CISA KEV"]
 
 ["git-2.56.1"]
 cve = ["CVE-2021-21684","CVE-2022-36884","CVE-2022-38663"]
@@ -179,29 +170,29 @@ comment = ["low risk in isolation: CVE-2023-49292 epss=0.003350000 percentile=0.
 cve = ["CVE-2023-49292","CVE-2026-27139","CVE-2026-27142","CVE-2026-27143","CVE-2026-32282","CVE-2026-32288","CVE-2026-32289","CVE-2026-39817","CVE-2026-39819","CVE-2026-39823","CVE-2026-39825","CVE-2026-39826","CVE-2026-42505"]
 comment = ["low risk in isolation: CVE-2023-49292 epss=0.003350000 percentile=0.271840000 cvss=4.9, not in CISA KEV","low risk in isolation: CVE-2026-27139 epss=0.002190000 percentile=0.122850000 cvss=2.5, not in CISA KEV","low risk in isolation: CVE-2026-27142 epss=0.003740000 percentile=0.317720000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-32282 epss=0.002970000 percentile=0.224520000 cvss=6.4, not in CISA KEV","low risk in isolation: CVE-2026-32288 epss=0.002950000 percentile=0.222720000 cvss=5.5, not in CISA KEV","low risk in isolation: CVE-2026-32289 epss=0.002950000 percentile=0.222740000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-39817 epss=0.001700000 percentile=0.063180000 cvss=5.9, not in CISA KEV","low risk in isolation: CVE-2026-39819 epss=0.001790000 percentile=0.074060000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2026-39823 epss=0.003140000 percentile=0.245770000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-39825 epss=0.003900000 percentile=0.336330000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2026-39826 epss=0.003710000 percentile=0.314470000 cvss=6.1, not in CISA KEV","low risk in isolation: CVE-2026-42505 epss=0.003820000 percentile=0.327150000 cvss=5.3, not in CISA KEV","low risk in isolation: AV:N reflects library parsing surface with no standalone network listener; CVE-2026-27143 epss=0.005450000 percentile=0.463700000 cvss=9.8, not in CISA KEV"]
 
-["go-1.26.11"]
+["go-1.26.12"]
 cve = ["CVE-2023-49292"]
-comment = ["low risk in isolation: CVE-2023-49292 epss=0.003350000 percentile=0.271840000 cvss=4.9, not in CISA KEV"]
-
-["go-1.27.3"]
-cve = ["CVE-2023-49292"]
-comment = ["low risk in isolation: CVE-2023-49292 epss=0.003350000 percentile=0.271840000 cvss=4.9, not in CISA KEV"]
+comment = ["name-collision false positive: CVE-2023-49292 affects ecies-go (ECIES library for secp256k1, patched 2.0.8), not the Go toolchain; scores pertain to the ecies CPE; epss=0.004070000 percentile=0.369910000 cvss=4.9, not in CISA KEV, tracker=not_in_tracker"]
 
 ["go-1.27.4"]
 cve = ["CVE-2023-49292"]
 comment = ["low risk in isolation: CVE-2023-49292 epss=0.004070000 percentile=0.370400000 cvss=4.9, not in CISA KEV"]
 
+["gpac-26.07.0"]
+cve = ["CVE-2026-33144","CVE-2026-39103","CVE-2026-79513","CVE-2026-79514","CVE-2026-79522"]
+comment = ["low risk in isolation: CVE-2026-33144 DoS-class parser surface, GPAC 26.07.0 product match, hosts dragonite+weezing; epss=0.002010000 percentile=0.102460000 cvss=5.8, not in CISA KEV, tracker=not_in_tracker","low risk in isolation: CVE-2026-39103 DoS-class parser surface, GPAC 26.07.0 product match, hosts dragonite+weezing; epss=0.001160000 percentile=0.016510000 cvss=5.5, not in CISA KEV, tracker=not_in_tracker","low risk in isolation: CVE-2026-79513 DoS-class parser surface, GPAC 26.07.0 product match, hosts dragonite+weezing; epss=0.002260000 percentile=0.139770000 cvss=6.5, not in CISA KEV, tracker=rejected/no_matches","low risk in isolation: CVE-2026-79514 out-of-bounds read DoS in gf_dm_data_received (downloader.c) via crafted HTTP request, GPAC 26.07.0 product match, hosts dragonite+weezing; epss=0.002790000 percentile=0.216020000 cvss=6.5, not in CISA KEV, tracker=rejected/no_matches","low risk in isolation: CVE-2026-79522 DoS-class parser surface, GPAC 26.07.0 product match, hosts dragonite+weezing; epss=0.002790000 percentile=0.216020000 cvss=6.5, not in CISA KEV, tracker=rejected/no_matches"]
+
+["grafana-13.3.2"]
+cve = ["CVE-2023-34111"]
+comment = ["name-collision false positive: CVE-2023-34111 is a GitHub Actions workflow injection in taosdata/grafanaplugin (third-party plugin repo CI), not Grafana Labs grafana; note mr-mime grafana has a public root_url (grafana.rovacsek.com) - watch future real grafana CVEs; epss=0.040490000 percentile=0.910810000 cvss=8.1, not in CISA KEV, tracker=not_in_tracker"]
+
+["grafana-13.3.2-go-modules"]
+cve = ["CVE-2023-34111"]
+comment = ["name-collision false positive: CVE-2023-34111 is a GitHub Actions workflow injection in taosdata/grafanaplugin (third-party plugin repo CI), not the Grafana Labs go-modules build; epss=0.040490000 percentile=0.910810000 cvss=8.1, not in CISA KEV, tracker=not_in_tracker"]
+
 ["gzip-1.2.4"]
 cve = ["CVE-2022-1271","CVE-2026-41991"]
 comment = ["low risk in isolation: CVE-2026-41991 epss=0.001170000 percentile=0.016680000 cvss=4.7, not in CISA KEV","build-time only: stdenv bootstrap tool (chain: stdenv-linux-no-cc) with no network exposure; CVE-2022-1271 requires processing crafted gzip input"]
-
-["hedgehog-1.5"]
-cve = ["CVE-2021-4276"]
-comment = ["low risk in isolation: CVE-2021-4276 epss=0.006540000 percentile=0.520720000 cvss=4.1, not in CISA KEV"]
-
-["hedgehog-1.5-r2.cabal"]
-cve = ["CVE-2021-4276"]
-comment = ["low risk in isolation: CVE-2021-4276 epss=0.006540000 percentile=0.520720000 cvss=4.1, not in CISA KEV"]
 
 ["hedgehog-1.7"]
 cve = ["CVE-2021-4276"]
@@ -243,17 +234,17 @@ comment = ["low risk in isolation: CVE-2026-41526 epss=0.001700000 percentile=0.
 cve = ["CVE-2021-4048"]
 comment = ["low risk in isolation: AV:N reflects library parsing surface with no standalone network listener; CVE-2021-4048 epss=0.028160000 percentile=0.867990000 cvss=9.1, not in CISA KEV"]
 
+["libiff-0-unstable-2024-03-02"]
+cve = ["CVE-2021-32298"]
+comment = ["fixed by vintage: CVE-2021-32298 affects libiff through 20190123 (IFF_errorId global-buffer-overflow); our snapshot is 0-unstable-2024-03-02, post-dating the affected window; epss=0.015130000 percentile=0.757300000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker"]
+
 ["libmpeg2-0.5.1"]
 cve = ["CVE-2022-37416"]
 comment = ["low risk in isolation: CVE-2022-37416 epss=0.009590000 percentile=0.622110000 cvss=6.5, not in CISA KEV"]
 
 ["libsndfile-1.2.2"]
-cve = ["CVE-2024-50612","CVE-2024-50613","CVE-2025-56226"]
-comment = ["low risk in isolation: CVE-2024-50612 epss=0.003080000 percentile=0.238520000 cvss=5.5, not in CISA KEV","low risk in isolation: CVE-2024-50613 epss=0.005400000 percentile=0.460650000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2025-56226 epss=0.003740000 percentile=0.317570000 cvss=5.3, not in CISA KEV"]
-
-["libssh2-1.11.1"]
-cve = ["CVE-2025-15661","CVE-2026-55199","CVE-2026-58051"]
-comment = ["low risk in isolation: CVE-2025-15661 epss=0.006480000 percentile=0.518060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-55199 epss=0.009180000 percentile=0.609800000 cvss=5.9, not in CISA KEV","low risk in isolation: CVE-2026-58051 epss=0.002860000 percentile=0.211990000 cvss=6.5, not in CISA KEV"]
+cve = ["CVE-2024-50613","CVE-2025-56226"]
+comment = ["low risk in isolation: CVE-2024-50613 epss=0.005400000 percentile=0.460650000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2025-56226 epss=0.003740000 percentile=0.317570000 cvss=5.3, not in CISA KEV"]
 
 ["lua-5.2.4"]
 cve = ["CVE-2021-43519"]
@@ -267,6 +258,10 @@ comment = ["low risk in isolation: CVE-2021-43519 epss=0.012220000 percentile=0.
 cve = ["CVE-2026-24845","CVE-2026-28407"]
 comment = ["low risk in isolation: CVE-2026-24845 epss=0.003750000 percentile=0.318830000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-28407 epss=0.004200000 percentile=0.368180000 cvss=5.3, not in CISA KEV"]
 
+["memcached-1.6.45"]
+cve = ["CVE-2022-26635"]
+comment = ["name-collision false positive: CVE-2022-26635 affects PHP-Memcached (PECL extension) v2.2.0 and below and is disputed by third parties; ours is the memcached daemon/library 1.6.45 with no services.memcached wiring anywhere in the repo (no listener, transitive closure member); scores pertain to the extension CPE; epss=0.214370000 percentile=0.977110000 cvss=9.8, not in CISA KEV, tracker=not_in_tracker"]
+
 ["mercurial-7.2.2"]
 cve = ["CVE-2022-43410"]
 comment = ["low risk in isolation: CVE-2022-43410 epss=0.008280000 percentile=0.582470000 cvss=5.3, not in CISA KEV"]
@@ -279,13 +274,9 @@ comment = ["low risk in isolation: CVE-2022-43410 epss=0.008280000 percentile=0.
 cve = ["CVE-2022-43410"]
 comment = ["low risk in isolation: CVE-2022-43410 epss=0.008280000 percentile=0.582470000 cvss=5.3, not in CISA KEV"]
 
-["network-3.2.8.0"]
-cve = ["CVE-2021-35050","CVE-2022-0486","CVE-2022-0997"]
-comment = ["low risk in isolation: CVE-2021-35050 epss=0.010330000 percentile=0.645060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-0486 epss=0.003860000 percentile=0.331470000 cvss=4.4, not in CISA KEV","low risk in isolation: CVE-2022-0997 epss=0.005160000 percentile=0.445120000 cvss=3.9, not in CISA KEV"]
-
 ["network-3.2.9.0"]
-cve = ["CVE-2021-35050","CVE-2022-0486","CVE-2022-0997"]
-comment = ["low risk in isolation: CVE-2021-35050 epss=0.010330000 percentile=0.652720000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-0486 epss=0.003860000 percentile=0.347480000 cvss=4.4, not in CISA KEV","low risk in isolation: CVE-2022-0997 epss=0.005160000 percentile=0.455050000 cvss=3.9, not in CISA KEV"]
+cve = ["CVE-2021-35047","CVE-2021-35048","CVE-2021-35049","CVE-2021-35050","CVE-2022-0486","CVE-2022-0997","CVE-2022-24388","CVE-2022-24389","CVE-2022-24390","CVE-2022-24391","CVE-2022-24392","CVE-2022-24393","CVE-2022-24394"]
+comment = ["low risk in isolation: CVE-2021-35050 epss=0.010330000 percentile=0.652720000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-0486 epss=0.003860000 percentile=0.347480000 cvss=4.4, not in CISA KEV","low risk in isolation: CVE-2022-0997 epss=0.005160000 percentile=0.455050000 cvss=3.9, not in CISA KEV","name-collision false positive: CVE-2021-35047 describes the Fidelis Network and Deception appliance (post-user-level CLI command injection in CommandPost/Collector/Sensor), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.016380000 percentile=0.775210000 cvss=9.9, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2021-35048 describes the Fidelis Network and Deception appliance (unauthenticated SQL injection via the web interface (CommandPost)), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.012920000 percentile=0.716680000 cvss=9.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2021-35049 describes the Fidelis Network and Deception appliance (authenticated command injection via the web interface (CommandPost)), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.046150000 percentile=0.920660000 cvss=9.9, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2022-24388 describes the Fidelis Network and Deception appliance (rconfig 'date' CLI-to-root command injection), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.015330000 percentile=0.760390000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2022-24389 describes the Fidelis Network and Deception appliance (rconfig 'cert_utils' CLI-to-root command injection), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.015330000 percentile=0.760390000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2022-24390 describes the Fidelis Network and Deception appliance (rconfig 'remote_text_file' CLI-to-user command injection), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.013150000 percentile=0.721110000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2022-24391 describes the Fidelis Network and Deception appliance (authenticated SQL injection via the web interface), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.009680000 percentile=0.634360000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2022-24392 describes the Fidelis Network and Deception appliance (command injection via 'feed_comm_test' (web interface)), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.026370000 percentile=0.862790000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2022-24393 describes the Fidelis Network and Deception appliance (command injection via a database health-check handler (web interface)), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.026370000 percentile=0.862790000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2022-24394 describes the Fidelis Network and Deception appliance (command injection via 'update_checkfi' (web interface)), not the Haskell network library (ghc-built drv); scores pertain to the Fidelis CPE; epss=0.025720000 percentile=0.859020000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker"]
 
 ["ninja-1.13.2"]
 cve = ["CVE-2021-4336"]
@@ -310,10 +301,6 @@ comment = ["low risk in isolation: CVE-2024-27297 epss=0.005860000 percentile=0.
 ["nix-0.32.0"]
 cve = ["CVE-2024-27297"]
 comment = ["low risk in isolation: CVE-2024-27297 epss=0.005860000 percentile=0.486940000 cvss=6.3, not in CISA KEV"]
-
-["openjdk-21.0.13.0.2+1"]
-cve = ["CVE-2026-114938"]
-comment = ["nixpkgs security tracker rejected this CVE as not affecting nixpkgs (no_matches); see https://tracker.security.nixos.org/api/v1/suggestions/by-cve/CVE-2026-114938"]
 
 ["openmp-21.1.8"]
 cve = ["CVE-2022-26345"]
@@ -395,21 +382,9 @@ comment = ["low risk in isolation: CVE-2023-41940 epss=0.006070000 percentile=0.
 cve = ["CVE-2021-24028"]
 comment = ["low risk in isolation: AV:N reflects library parsing surface with no standalone network listener; CVE-2021-24028 epss=0.017460000 percentile=0.782640000 cvss=9.8, not in CISA KEV"]
 
-["thunderbird-161.0"]
-cve = ["CVE-2026-147102","CVE-2026-147104","CVE-2026-147106","CVE-2026-147126","CVE-2026-147127","CVE-2026-147138"]
-comment = ["low risk in isolation: CVE-2026-147102 epss=0.005960000 percentile=0.501060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-147104 epss=0.005960000 percentile=0.501060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-147106 epss=0.005960000 percentile=0.501060000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2026-147126 epss=0.002930000 percentile=0.233520000 cvss=4.2, not in CISA KEV","low risk in isolation: CVE-2026-147127 epss=0.002930000 percentile=0.233510000 cvss=4.2, not in CISA KEV","low risk in isolation: CVE-2026-147138 epss=0.005210000 percentile=0.458540000 cvss=6.5, not in CISA KEV"]
-
-["unzip-6.0"]
-cve = ["CVE-2021-4217","CVE-2022-0529","CVE-2022-0530"]
-comment = ["low risk in isolation: CVE-2021-4217 epss=0.006180000 percentile=0.503250000 cvss=3.3, not in CISA KEV","low risk in isolation: CVE-2022-0529 epss=0.024210000 percentile=0.844850000 cvss=5.5, not in CISA KEV","low risk in isolation: CVE-2022-0530 epss=0.020910000 percentile=0.819860000 cvss=5.5, not in CISA KEV"]
-
 ["uuid-1.20.0"]
 cve = ["CVE-2026-41988"]
 comment = ["low risk in isolation: CVE-2026-41988 epss=0.001880000 percentile=0.083380000 cvss=3.2, not in CISA KEV"]
-
-["vault-0.3.1.6"]
-cve = ["CVE-2021-3024","CVE-2021-38554","CVE-2021-41802","CVE-2022-41316","CVE-2023-0620","CVE-2023-0665","CVE-2023-2121","CVE-2023-24999","CVE-2023-25000","CVE-2024-8365","CVE-2025-4166","CVE-2025-6011","CVE-2025-6014","CVE-2025-6037"]
-comment = ["low risk in isolation: CVE-2021-3024 epss=0.013720000 percentile=0.725230000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2021-38554 epss=0.009110000 percentile=0.607270000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2021-41802 epss=0.006090000 percentile=0.498820000 cvss=2.9, not in CISA KEV","low risk in isolation: CVE-2022-41316 epss=0.005220000 percentile=0.448870000 cvss=5.3, not in CISA KEV","low risk in isolation: CVE-2023-0620 epss=0.003780000 percentile=0.322440000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2023-0665 epss=0.003320000 percentile=0.266620000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2023-2121 epss=0.004170000 percentile=0.365120000 cvss=4.3, not in CISA KEV","low risk in isolation: CVE-2023-24999 epss=0.005970000 percentile=0.492400000 cvss=4.4, not in CISA KEV","low risk in isolation: CVE-2023-25000 epss=0.002100000 percentile=0.110420000 cvss=5.0, not in CISA KEV","low risk in isolation: CVE-2024-8365 epss=0.004550000 percentile=0.399560000 cvss=6.2, not in CISA KEV","low risk in isolation: CVE-2025-4166 epss=0.004570000 percentile=0.401380000 cvss=4.5, not in CISA KEV","low risk in isolation: CVE-2025-6011 epss=0.003830000 percentile=0.328170000 cvss=3.7, not in CISA KEV","low risk in isolation: CVE-2025-6014 epss=0.004680000 percentile=0.410170000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2025-6037 epss=0.002690000 percentile=0.190860000 cvss=6.8, not in CISA KEV"]
 
 ["vault-0.3.2.0"]
 cve = ["CVE-2021-3024","CVE-2021-38554","CVE-2021-41802","CVE-2022-41316","CVE-2023-0620","CVE-2023-0665","CVE-2023-2121","CVE-2023-24999","CVE-2023-25000","CVE-2024-8365","CVE-2025-4166","CVE-2025-6011","CVE-2025-6014","CVE-2025-6037"]
@@ -419,29 +394,25 @@ comment = ["low risk in isolation: CVE-2021-3024 epss=0.013720000 percentile=0.7
 cve = ["CVE-2022-2145","CVE-2022-3320","CVE-2022-3512","CVE-2022-4457","CVE-2023-0238","CVE-2023-0654"]
 comment = ["low risk in isolation: CVE-2022-2145 epss=0.003060000 percentile=0.250010000 cvss=5.8, not in CISA KEV","low risk in isolation: CVE-2022-3320 epss=0.004530000 percentile=0.410600000 cvss=6.7, not in CISA KEV","low risk in isolation: CVE-2022-3512 epss=0.004710000 percentile=0.424250000 cvss=6.7, not in CISA KEV","low risk in isolation: CVE-2022-4457 epss=0.001720000 percentile=0.066490000 cvss=5.5, not in CISA KEV","low risk in isolation: CVE-2023-0238 epss=0.002060000 percentile=0.109930000 cvss=3.9, not in CISA KEV","low risk in isolation: CVE-2023-0654 epss=0.002170000 percentile=0.127340000 cvss=3.9, not in CISA KEV"]
 
-["warp-3.4.9"]
-cve = ["CVE-2022-2145","CVE-2022-3320","CVE-2022-3512","CVE-2022-4457","CVE-2023-0238","CVE-2023-0654"]
-comment = ["low risk in isolation: CVE-2022-2145 epss=0.003060000 percentile=0.235380000 cvss=5.8, not in CISA KEV","low risk in isolation: CVE-2022-3320 epss=0.004530000 percentile=0.398230000 cvss=6.7, not in CISA KEV","low risk in isolation: CVE-2022-3512 epss=0.004710000 percentile=0.412870000 cvss=6.7, not in CISA KEV","low risk in isolation: CVE-2022-4457 epss=0.001720000 percentile=0.065000000 cvss=5.5, not in CISA KEV","low risk in isolation: CVE-2023-0238 epss=0.002060000 percentile=0.104440000 cvss=3.9, not in CISA KEV","low risk in isolation: CVE-2023-0654 epss=0.002170000 percentile=0.120350000 cvss=3.9, not in CISA KEV"]
-
 ["wire-0.7.0"]
-cve = ["CVE-2021-21301","CVE-2021-32666","CVE-2021-32755","CVE-2022-23625","CVE-2022-31009","CVE-2022-43673","CVE-2023-22737"]
-comment = ["low risk in isolation: CVE-2021-21301 epss=0.010330000 percentile=0.644490000 cvss=2.6, not in CISA KEV","low risk in isolation: CVE-2021-32666 epss=0.009210000 percentile=0.610500000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2021-32755 epss=0.003140000 percentile=0.244940000 cvss=5.4, not in CISA KEV","low risk in isolation: CVE-2022-23625 epss=0.012390000 percentile=0.697340000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-31009 epss=0.006980000 percentile=0.538120000 cvss=5.7, not in CISA KEV","low risk in isolation: CVE-2022-43673 epss=0.002950000 percentile=0.222630000 cvss=4.7, not in CISA KEV","low risk in isolation: CVE-2023-22737 epss=0.007640000 percentile=0.561550000 cvss=6.5, not in CISA KEV"]
+cve = ["CVE-2021-21301","CVE-2021-32665","CVE-2021-32666","CVE-2021-32755","CVE-2021-41093","CVE-2022-23625","CVE-2022-31009","CVE-2022-43673","CVE-2023-22737"]
+comment = ["low risk in isolation: CVE-2021-21301 epss=0.010330000 percentile=0.644490000 cvss=2.6, not in CISA KEV","low risk in isolation: CVE-2021-32666 epss=0.009210000 percentile=0.610500000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2021-32755 epss=0.003140000 percentile=0.244940000 cvss=5.4, not in CISA KEV","low risk in isolation: CVE-2022-23625 epss=0.012390000 percentile=0.697340000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-31009 epss=0.006980000 percentile=0.538120000 cvss=5.7, not in CISA KEV","low risk in isolation: CVE-2022-43673 epss=0.002950000 percentile=0.222630000 cvss=4.7, not in CISA KEV","low risk in isolation: CVE-2023-22737 epss=0.007640000 percentile=0.561550000 cvss=6.5, not in CISA KEV","name-collision false positive: CVE-2021-32665 targets wire-ios (Swift app 3.8.0 and earlier); ours is google/wire v0.7.0 (Go dependency-injection codegen), proven by source URL github.com/google/wire/archive/refs/tags/v0.7.0.tar.gz in the fetch drv; epss=0.004800000 percentile=0.430920000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2021-41093 targets the Wire messenger (access-token account takeover); ours is google/wire v0.7.0 (Go DI codegen), proven by the fetch-drv source URL; epss=0.014910000 percentile=0.753630000 cvss=7.4, not in CISA KEV, tracker=not_in_tracker"]
 
 ["wire-0.7.0-go-modules"]
-cve = ["CVE-2021-21301","CVE-2021-32666","CVE-2021-32755","CVE-2022-23625","CVE-2022-31009","CVE-2022-43673","CVE-2023-22737"]
-comment = ["low risk in isolation: CVE-2021-21301 epss=0.010330000 percentile=0.644490000 cvss=2.6, not in CISA KEV","low risk in isolation: CVE-2021-32666 epss=0.009210000 percentile=0.610500000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2021-32755 epss=0.003140000 percentile=0.244940000 cvss=5.4, not in CISA KEV","low risk in isolation: CVE-2022-23625 epss=0.012390000 percentile=0.697340000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-31009 epss=0.006980000 percentile=0.538120000 cvss=5.7, not in CISA KEV","low risk in isolation: CVE-2022-43673 epss=0.002950000 percentile=0.222630000 cvss=4.7, not in CISA KEV","low risk in isolation: CVE-2023-22737 epss=0.007640000 percentile=0.561550000 cvss=6.5, not in CISA KEV"]
+cve = ["CVE-2021-21301","CVE-2021-32665","CVE-2021-32666","CVE-2021-32755","CVE-2021-41093","CVE-2022-23625","CVE-2022-31009","CVE-2022-43673","CVE-2023-22737"]
+comment = ["low risk in isolation: CVE-2021-21301 epss=0.010330000 percentile=0.644490000 cvss=2.6, not in CISA KEV","low risk in isolation: CVE-2021-32666 epss=0.009210000 percentile=0.610500000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2021-32755 epss=0.003140000 percentile=0.244940000 cvss=5.4, not in CISA KEV","low risk in isolation: CVE-2022-23625 epss=0.012390000 percentile=0.697340000 cvss=6.5, not in CISA KEV","low risk in isolation: CVE-2022-31009 epss=0.006980000 percentile=0.538120000 cvss=5.7, not in CISA KEV","low risk in isolation: CVE-2022-43673 epss=0.002950000 percentile=0.222630000 cvss=4.7, not in CISA KEV","low risk in isolation: CVE-2023-22737 epss=0.007640000 percentile=0.561550000 cvss=6.5, not in CISA KEV","name-collision false positive: CVE-2021-32665 targets wire-ios (Swift app 3.8.0 and earlier); ours is the google/wire v0.7.0 go-modules metadata derivation (no runnable service); epss=0.004800000 percentile=0.430920000 cvss=8.8, not in CISA KEV, tracker=not_in_tracker","name-collision false positive: CVE-2021-41093 targets the Wire messenger (access-token account takeover); ours is the google/wire v0.7.0 go-modules metadata derivation; epss=0.014910000 percentile=0.753630000 cvss=7.4, not in CISA KEV, tracker=not_in_tracker"]
 
 ["word-wrap-0.5"]
 cve = ["CVE-2023-26115"]
 comment = ["low risk in isolation: CVE-2023-26115 epss=0.017090000 percentile=0.778100000 cvss=5.3, not in CISA KEV"]
 
 ["yaml-0.11.11.2"]
-cve = ["CVE-2021-4235"]
-comment = ["low risk in isolation: CVE-2021-4235 epss=0.004270000 percentile=0.374830000 cvss=5.5, not in CISA KEV"]
+cve = ["CVE-2021-4235","CVE-2022-3064"]
+comment = ["low risk in isolation: CVE-2021-4235 epss=0.004270000 percentile=0.374830000 cvss=5.5, not in CISA KEV","name-collision false positive: CVE-2022-3064 affects gopkg.in/yaml.v2 (Go), per OSV GHSA-6q6q-88xp-6f2r / GO-2022-0956; ours is the Haskell yaml parser (hspec/attoparsec drv inputs); epss=0.018800000 percentile=0.804570000 cvss=7.5, not in CISA KEV, tracker=not_in_tracker"]
 
 ["yaml-0.11.11.2-r2.cabal"]
-cve = ["CVE-2021-4235"]
-comment = ["low risk in isolation: CVE-2021-4235 epss=0.004270000 percentile=0.374830000 cvss=5.5, not in CISA KEV"]
+cve = ["CVE-2021-4235","CVE-2022-3064"]
+comment = ["low risk in isolation: CVE-2021-4235 epss=0.004270000 percentile=0.374830000 cvss=5.5, not in CISA KEV","name-collision false positive: CVE-2022-3064 affects gopkg.in/yaml.v2 (Go), per OSV GHSA-6q6q-88xp-6f2r / GO-2022-0956; ours is the Haskell yaml cabal-metadata derivation; epss=0.018800000 percentile=0.804570000 cvss=7.5, not in CISA KEV, tracker=not_in_tracker"]
 
 ["yarn-1.22.22"]
 cve = ["CVE-2025-8262","CVE-2025-9308"]
@@ -454,10 +425,6 @@ comment = ["low risk in isolation: CVE-2021-33454 epss=0.003380000 percentile=0.
 ["zlib-0.7.1.1"]
 cve = ["CVE-2022-37434","CVE-2023-45853","CVE-2023-6992"]
 comment = ["low risk in isolation: CVE-2023-6992 epss=0.002350000 percentile=0.144370000 cvss=4.0, not in CISA KEV","provenance false positive: this derivation is the Haskell zlib binding vendored via pandoc-cli (chain: iptables -> libpcap -> rdma-core -> pandoc-cli -> wai-extra), not C zlib; CVE-2022-37434 affects C zlib <=1.2.12 / miniz","provenance false positive: this derivation is the Haskell zlib binding vendored via pandoc-cli (chain: iptables -> libpcap -> rdma-core -> pandoc-cli -> wai-extra), not C zlib; CVE-2023-45853 affects C zlib <=1.2.12 / miniz"]
-
-["zlib-1.3.2"]
-cve = ["CVE-2023-6992"]
-comment = ["low risk in isolation: CVE-2023-6992 epss=0.002350000 percentile=0.144370000 cvss=4.0, not in CISA KEV"]
 
 ["zlib-1.4"]
 cve = ["CVE-2023-6992"]
