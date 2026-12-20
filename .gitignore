@@ -13,6 +13,10 @@ terraform.tfvars
 .tmp/
 tmp/
 
+# Planning/runbook documents are local working aids, not committed code;
+# they stay on disk and in history but out of the tracked tree
+docs/
+
 # Tooling
 .direnv
 .pre-commit-config.yaml
