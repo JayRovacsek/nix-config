@@ -17,7 +17,7 @@ let
   clamav-enabled = config.services.clamav.daemon.enable;
   harmonia-enabled = config.services.harmonia.cache.enable;
   mysql-enabled = config.services.prometheus.exporters.mysqld.enable;
-  nextcloud-enabled = config.services.prometheus.exporters.redis.enable;
+  nextcloud-enabled = config.services.prometheus.exporters.nextcloud.enable;
   nginx-enabled = config.services.nginx.enable;
   # The nginx-geo module is only imported on opted-in hosts; an ungated
   # config.services.nginx-geo.* reference would throw "undefined option" on
