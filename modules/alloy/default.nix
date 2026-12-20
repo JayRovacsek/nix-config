@@ -5,11 +5,17 @@
   ...
 }:
 let
-  inherit (self.common.config.services) loki prometheus telegraf;
+  inherit (self.common.config.services)
+    harmonia
+    loki
+    prometheus
+    telegraf
+    ;
 
   blocky-enabled = config.services.blocky.enable;
   cadvisor-enabled = config.services.cadvisor.enable;
   clamav-enabled = config.services.clamav.daemon.enable;
+  harmonia-enabled = config.services.harmonia.cache.enable;
   mysql-enabled = config.services.prometheus.exporters.mysqld.enable;
   nextcloud-enabled = config.services.prometheus.exporters.redis.enable;
   nginx-enabled = config.services.nginx.enable;
@@ -47,6 +53,20 @@ let
         labels.host = config.networking.hostName;
         targets = [
           "127.0.0.1:${builtins.toString config.services.cadvisor.port}"
+        ];
+      }
+    ];
+  };
+
+  harmonia-prom-config = {
+    job_name = "harmonia";
+    scheme = "http";
+
+    static_configs = [
+      {
+        labels.host = config.networking.hostName;
+        targets = [
+          "127.0.0.1:${builtins.toString harmonia.port}"
         ];
       }
     ];
@@ -259,6 +279,7 @@ in
               scrape_configs =
                 (lib.optional blocky-enabled blocky-prom-config)
                 ++ (lib.optional cadvisor-enabled cadvisor-prom-config)
+                ++ (lib.optional harmonia-enabled harmonia-prom-config)
                 ++ (lib.optional mysql-enabled mysql-prom-config)
                 ++ (lib.optional nextcloud-enabled nextcloud-prom-config)
                 ++ (lib.optional nginx-enabled nginx-prom-config)
