@@ -18,6 +18,7 @@ in
     immich
     nextcloud
     nginx
+    nginx-geo
     nix-topology
     time
     timesyncd

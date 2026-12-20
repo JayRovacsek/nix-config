@@ -64,6 +64,17 @@ let
   grafana-vhost = generate-vhosts {
     inherit config;
     inherit (grafana) subdomain;
+    # WebSocket passthrough for Grafana's live/PushAPI channel. Nginx
+    # proxies upstream as HTTP/1.0 by default, which cannot carry the 101
+    # Switching-Protocols handshake, so pin 1.1 and forward the upgrade
+    # headers; the $connection_upgrade map is emitted unconditionally by the
+    # nixpkgs nginx module. Without this, wss://grafana.*/api/live/ws is
+    # refused (harmonia-vhost below uses the same pairing).
+    overrides.locations."/".extraConfig = ''
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+    '';
     overrides.locations."/".proxyPass =
       "${grafana.protocol}://${grafana.ipv4}:${builtins.toString grafana.port}";
   };

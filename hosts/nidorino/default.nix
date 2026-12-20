@@ -7,6 +7,7 @@
     authelia
     container-guest
     nginx
+    nginx-geo
     nix-topology
     time
     timesyncd

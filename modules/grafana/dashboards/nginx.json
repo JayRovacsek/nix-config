@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "nginx access-log analytics from the Alloy nginx-access Loki job. The JSON fields (status, method, uri, remote_addr, server_name, http_user_agent, request_time, body_bytes_sent) stay in the log line and are parsed at query time with `| json`; the ingestion pipeline promotes no labels. The separate nginx prometheus exporter (job=\"nginx\", Prometheus datasource PBFA97CFB590B2093) is intentionally out of scope here. Client-IP classification regex (anchored on 169[.]254) is deliberately duplicated across the two stat panels and the two top-client tables; it contains no backslash escapes (dots are [.]) so Loki's LogQL parser accepts it verbatim. Update all four occurrences together.",
+  "description": "nginx access-log analytics from the Alloy nginx-access Loki job. The JSON fields (status, method, uri, remote_addr, server_name, http_user_agent, request_time, body_bytes_sent) stay in the log line and are parsed at query time with `| json`; the ingestion pipeline promotes no labels. A trailing Connections section plots the stub-status prometheus exporter (job=\"nginx\", host label, Prometheus datasource PBFA97CFB590B2093) for active/waiting connection gauges; exporters run on nidorina/nidorino while access logs ship from nidoking/nidorina, so the two data sources only partially overlap and $host filtering applies independently per section. Client-IP classification regex (anchored on 169[.]254) is deliberately duplicated across the two stat panels and the two top-client tables; it contains no backslash escapes (dots are [.]) so Loki's LogQL parser accepts it verbatim. Update all four occurrences together.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -1036,11 +1036,285 @@
       ],
       "title": "Top external client IPs",
       "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      },
+      "id": 18,
+      "panels": [],
+      "title": "Connections (stub status exporter)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Accepted client connections nginx is currently serving (idle/waiting, reading, and writing combined), per host, from the stub-status prometheus exporter (job=\"nginx\"). Counterpart of the \"Nginx Active Connections\" panel on the classic rev2 board; sourced from Prometheus, not Loki. Hosts whose exporter is down (e.g. nidoking) show no data.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 44
+      },
+      "id": 19,
+      "options": {
+        "legend": {
+          "calcs": ["mean", "max", "lastNotNull"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "10.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "nginx_connections_active{job=\"nginx\", host=~\"$host\"}",
+          "legendFormat": "{{host}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Active connections",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Connections held alive but idle, awaiting a subsequent request, at scrape time, per host, from the stub-status prometheus exporter (job=\"nginx\"). Counterpart of the \"Nginx Waiting Connections\" panel on the classic rev2 board. Persistent nonzero values suggest keepalive exhaustion or slow clients; the rev2 board alerted on >=80.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 44
+      },
+      "id": 20,
+      "options": {
+        "legend": {
+          "calcs": ["mean", "max", "lastNotNull"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "10.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "nginx_connections_waiting{job=\"nginx\", host=~\"$host\"}",
+          "legendFormat": "{{host}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Waiting connections",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 52
+      },
+      "id": 21,
+      "panels": [],
+      "title": "Origins (external, GeoLite-legacy)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "External request origins heatmapped by call count over the selected range. Per-host nginx-geo counters, resolved offline against the pinned geolite-legacy database (country granularity, ~2017 vintage allocations; IPv6 externals and unresolvable ranges are dropped), keyed by a precision-5 geohash of each country reference centroid; the map auto-detects the geohash field. Fleet-wide aggregate: the $host variable deliberately does not apply here (exporter and access-log host sets only partially overlap, see board description).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 53
+      },
+      "id": 22,
+      "options": {
+        "layers": [
+          {
+            "enable": true,
+            "location": {
+              "mode": "auto"
+            },
+            "name": "External requests",
+            "type": "heatmap"
+          }
+        ],
+        "view": {
+          "allLayers": true,
+          "id": "zero",
+          "lat": 0,
+          "lon": 0,
+          "noRepeat": false
+        }
+      },
+      "pluginVersion": "10.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum by (country_iso, geohash) (increase(nginx_geo_external_requests_total[$__range]))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "External request origins (heatmap by call count)",
+      "type": "geomap"
     }
   ],
   "refresh": "",
   "schemaVersion": 39,
-  "tags": ["nginx", "access-logs", "loki"],
+  "tags": ["nginx", "access-logs", "loki", "prometheus"],
   "templating": {
     "list": [
       {

@@ -442,6 +442,10 @@
                 exclude = "*.age";
                 ignored-words = [
                   "Adge"
+                  # ISO 3166-1 alpha-2 codes used verbatim by the
+                  # nginx-geo country table (Faroe Islands, Åland).
+                  "AX"
+                  "FO"
                   "ags"
                   "analyzer"
                   "Analyzers"
