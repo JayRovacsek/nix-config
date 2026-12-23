@@ -27,6 +27,7 @@ let
   nginx-geo-enabled = nginx-geo-module-present && config.services.nginx-geo.enable;
   node-enabled = config.services.prometheus.exporters.node.enable;
   redis-enabled = config.services.prometheus.exporters.redis.enable;
+  restic-enabled = config.services.prometheus.exporters.restic.enable;
   # TODO: change this so it checks for zfs also.
   telegraf-enabled = config.services.telegraf.enable;
 
@@ -186,6 +187,19 @@ let
     ];
   };
 
+  restic-prom-config = {
+    job_name = "restic";
+    scheme = "http";
+    static_configs = [
+      {
+        labels.host = config.networking.hostName;
+        targets = [
+          "127.0.0.1:${builtins.toString config.services.prometheus.exporters.restic.port}"
+        ];
+      }
+    ];
+  };
+
   zfs-telegraf-config = {
     job_name = "zfs";
     scheme = "http";
@@ -286,6 +300,7 @@ in
                 ++ (lib.optional nginx-geo-enabled nginx-geo-prom-config)
                 ++ (lib.optional node-enabled node-prom-config)
                 ++ (lib.optional redis-enabled redis-prom-config)
+                ++ (lib.optional restic-enabled restic-prom-config)
                 ++ (lib.optional telegraf-enabled zfs-telegraf-config);
             }
           ];

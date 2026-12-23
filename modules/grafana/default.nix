@@ -68,8 +68,16 @@ in
           options.path = ./dashboards/nginx.json;
         }
         {
+          name = "AI Inference (halogen-flash)";
+          options.path = ./dashboards/halogen-flash.json;
+        }
+        {
           name = "Harmonia";
           options.path = "${harmonia-dashboard}";
+        }
+        {
+          name = "Restic Exporter";
+          options.path = ./dashboards/restic-exporter.json;
         }
       ];
 
