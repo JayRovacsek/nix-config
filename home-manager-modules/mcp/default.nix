@@ -6,6 +6,47 @@
 }:
 let
   inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) rea;
+
+  # Align the fastmcp family against mcp 1.x, mirroring the pin upstream
+  # mcp-nixos applies internally via overrideScope. Against mcp >= 2,
+  # fastmcp-slim both flags itself broken (meta.broken =
+  # versionAtLeast mcp.version "2") and imports `McpError`, which the mcp
+  # 2 API renamed to `MCPError` — the latter crashing installCheckPhase
+  # with an ImportError. Pinning the scope dissolves both issues
+  # organically, needing no metadata falsification.
+  scoped = pkgs.python3Packages.overrideScope (
+    final: _prev: {
+      mcp = final.mcp_1;
+    }
+  );
+
+  # fastmcp 3.4.7 ships an OAuth storage snapshot expectation that drifted
+  # from what its own proxy serialises (an extra `issuer: None` field), so
+  # fastmcp's checkPhase fails the build. The home-manager layer evaluates
+  # pkgs from a bare nixpkgs import that never sees the repo overlays, so
+  # the repair lives here at the consumption site. Patch retained in
+  # overlays/patches/fastmcp/ so upstream checks stay enforced.
+  fastmcp = scoped.fastmcp.overridePythonAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ../../overlays/patches/fastmcp/0001-oauth-proxy-storage-issuer.patch
+    ];
+  });
+
+  # Swap the direct fastmcp dependency for the patched, scope-aligned
+  # build. Modern pypa-hook packages declare runtime deps under
+  # `dependencies` (not the legacy propagatedBuildInputs); accessed bare
+  # so a future upstream rename fails loudly instead of silently reverting
+  # to the broken build. Guarded on pname + version so unrelated deps are
+  # untouched.
+  mcp-nixos = pkgs.mcp-nixos.overridePythonAttrs (old: {
+    dependencies = map (
+      dep:
+      if (dep.pname or null) == "fastmcp" && (dep.version or null) == fastmcp.version then
+        fastmcp
+      else
+        dep
+    ) old.dependencies;
+  });
 in
 {
   programs.mcp = {
@@ -13,7 +54,7 @@ in
 
     servers = {
       # NixOS/Home Manager/nix-darwin package & option search
-      nixos.command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
+      nixos.command = "${mcp-nixos}/bin/mcp-nixos";
 
       # Grafana: dashboards, datasources, Prometheus/Loki queries, alerting.
       # https://github.com/grafana/mcp-grafana
