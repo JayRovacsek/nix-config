@@ -1,0 +1,20 @@
+--- a/tests/functional/mtls-substituter-ssl-client-cert.sh
++++ b/tests/functional/mtls-substituter-ssl-client-cert.sh
+@@ -15,12 +15,15 @@
+   -addext "basicConstraints=critical,CA:TRUE" \
+   -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+ 
+-# Generate server certificate with EC key
++# Certificates served to strict TLS verifiers need a subjectAltName; a
++# CN-only certificate is rejected. Use an extension file rather than
++# `x509 -addext`, which not every OpenSSL release supports.
+ openssl ecparam -genkey -name prime256v1 -out "$TEST_ROOT/server.key" 2>/dev/null
+ openssl req -new -key "$TEST_ROOT/server.key" -out "$TEST_ROOT/server.csr" \
+   -subj "/C=US/ST=Test/L=Test/O=TestServer/CN=localhost" 2>/dev/null
++printf '%s\n' 'subjectAltName=DNS:localhost' > "$TEST_ROOT/server.ext"
+ openssl x509 -req -days 1 -in "$TEST_ROOT/server.csr" -CA "$TEST_ROOT/ca.crt" -CAkey "$TEST_ROOT/ca.key" \
+-  -sha256 -set_serial 01 -out "$TEST_ROOT/server.crt" 2>/dev/null
++  -sha256 -set_serial 01 -out "$TEST_ROOT/server.crt" -extfile "$TEST_ROOT/server.ext" 2>/dev/null
+ 
+ # Generate client certificate with EC key
+ openssl ecparam -genkey -name prime256v1 -out "$TEST_ROOT/client.key" 2>/dev/null
