@@ -96,10 +96,10 @@ in
         };
       };
 
-      # Restrict opencode to only the locally served provider, but only on
-      # missingno (the host that runs services.halogen-flash-server): deny
-      # every provider, then allow halogen-server back. On every other host the
-      # list is empty, so all providers stay available.
+      # Restrict opencode to only the locally served providers, but only on
+      # missingno (the host that runs services.halogen-flash-server
+      # Deny every provider, then allow the local ones back. On every other
+      # host the list is empty, so all providers stay available.
       policies = lib.optionals (osConfig.networking.hostName == "missingno") [
         {
           action = "provider.use";

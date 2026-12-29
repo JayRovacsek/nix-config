@@ -1338,6 +1338,17 @@ _: {
         };
       };
     };
+    # llama.cpp router (modules/llama-cpp) on missingno. Loopback-only, so
+    # no firewall rule or IP identity is needed; the port avoids 8080
+    # (headscale), 11434 (ollama client convention in
+    # home-manager-modules/ollama) and 11435 (halogen-flash-server).
+    llama-cpp = {
+      # Model identity advertised by the router preset alias (modules/llama-cpp)
+      # and consumed verbatim by the opencode provider
+      # (home-manager-modules/opencode), so the two can never drift.
+      modelName = "unsloth/MiniMax-H3";
+      port = 11436;
+    };
     lidarr = {
       anubisGate = {
         metricsPort = 4457;

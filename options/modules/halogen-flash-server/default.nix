@@ -468,9 +468,6 @@ in
 
         # The podman backend prefixes container units with "podman-".
         systemd.services.podman-halogen-flash-server = {
-          # llama-cpp and halogen are both memory-heavy on the 128 GiB
-          # unified-memory Strix Halo box and must be mutually exclusive.
-          conflicts = [ "llama-cpp.service" ];
           # Same artefact list the validate oneshot gates on (existence only;
           # the oneshot adds the non-empty check).
           unitConfig.AssertPathExists = requiredArtefacts;
@@ -495,9 +492,6 @@ in
           # never pulled in at boot (the oci runtime gets its wantedBy from
           # the oci-containers module's autoStart instead).
           wantedBy = [ "multi-user.target" ];
-          # llama-cpp and halogen are both memory-heavy on the 128 GiB
-          # unified-memory Strix Halo box and must be mutually exclusive.
-          conflicts = [ "llama-cpp.service" ];
           # Same artefact list the validate oneshot gates on (existence only;
           # the oneshot adds the non-empty check).
           unitConfig.AssertPathExists = requiredArtefacts;
