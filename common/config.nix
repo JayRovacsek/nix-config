@@ -1394,10 +1394,14 @@ _: {
       # Canonical media-library roots: the SOLE site recording these host
       # paths. Consumed by the guest-contract share synthesis (via each
       # guest's mediaLibraries declaration) and by dragonite's host tmpfiles
-      # z-lines. Attrs keyed by name, alphabetical; the schema extends to
-      # further libraries (downloads, music) per the standing owner-approved
-      # scope rule — owner-approved scope remains movies + tv only.
+      # z-lines. Attrs keyed by name, alphabetical; further libraries join
+      # only as deliberate owner-approved amendments (standing scope rule).
+      # Latest: downloads, amended 2026-12-29 to let the oddish (bazarr)
+      # guest-contract synthesis publish its matching share.
       libraries = {
+        downloads = {
+          path = "/srv/downloads";
+        };
         movies = {
           path = "/srv/movies";
         };
