@@ -24,6 +24,13 @@
 #                        hardware virtualisation); reuses the limited tier's
 #                        host allow-lists.
 #   ai-limited-kvm-yolo — ai-limited-kvm with `opencode --auto`.
+#   ai-limited-pn     — limited plus `--allow-private-host` entries for named
+#                       private-network peers (10.*, 192.168.*, …); reuses the
+#                       limited tier's host allow-lists. Upstream matches
+#                       individual hosts, not subnets, so the peer list is
+#                       explicit `HOST[:PORT]` entries; loopback/link-local
+#                       stay blocked.
+#   ai-limited-pn-yolo — ai-limited-pn with `opencode --auto`.
 #   ai-open         — unrestricted network (--network); local access stays
 #                     limited to the project dir and the private tmp home
 #                     (host loopback is directly reachable, so no forward),
@@ -84,6 +91,13 @@ let
       path
     ]) paths;
 
+  # The union of the limited tier's private-host allow-list with the pn
+  # tier's named peers; lib.unique keeps duplicate `--allow-private-host`
+  # flags away when a peer also appears in both lists.
+  pnPrivateHosts = lib.unique (
+    cfg.profiles.limited.allowPrivateHosts ++ cfg.profiles."limited-pn".privateHosts
+  );
+
   # Per-tier ai-jail flags, shared by each tier's standard and yolo wrappers.
   tierArgs = {
     # With allowHosts set (the default), the locked jail runs in filtered
@@ -122,6 +136,19 @@ let
       ++ mapArgs cfg.gitPaths
       ++ [ "--kvm" ]
       ++ cfg.profiles."limited-kvm".extraArgs;
+
+    # ai-limited plus `--allow-private-host` for named private-network
+    # peers. Reuses the limited tier's host allow-lists (it is "limited +
+    # private-network peers") and has its own extraArgs.
+    "limited-pn" =
+      allowHostArgs cfg.profiles.limited.allowHosts
+      ++ allowPrivateHostArgs pnPrivateHosts
+      ++ [
+        "--forward-port"
+        (toString cfg.inferencePort)
+      ]
+      ++ mapArgs cfg.gitPaths
+      ++ cfg.profiles."limited-pn".extraArgs;
 
     open = [ "--network" ] ++ mapArgs cfg.gitPaths ++ cfg.profiles.open.extraArgs;
   };
@@ -315,6 +342,50 @@ in
         };
       };
 
+      # ai-limited-pn reuses the limited tier's host allow-lists, so besides
+      # its own enable/yolo/extraArgs controls it only adds the privateHosts
+      # allow-list fed through `--allow-private-host`.
+      "limited-pn" = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether to provide the ai-limited-pn wrapper.";
+        };
+
+        yolo = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Whether to provide the ai-limited-pn-yolo wrapper: the same jail
+            as ai-limited-pn, launching opencode with `--auto` so permissions
+            that are not explicitly denied are auto-approved. Has no effect
+            when `profiles.limited-pn.enable` is false.
+          '';
+        };
+
+        privateHosts = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = ''
+            Named private-network peers, each `HOST[:PORT]` (bracket IPv6
+            literals for ports, as the proxy accepts), passed as repeated
+            `--allow-private-host` so their resolved addresses may be
+            private/CGNAT/ULA on the granted ports (omit PORT ⇒ 443 and 80).
+            Upstream matches the named host exactly — no CIDRs or wildcards
+            — so enumerate the devices you want reachable (router, printer,
+            NAS, …, e.g. "192.168.1.1" or "10.0.0.5:443"). Unions with
+            `profiles.limited.allowPrivateHosts`; loopback, link-local and
+            cloud-metadata addresses stay blocked even here.
+          '';
+        };
+
+        extraArgs = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = "Extra ai-jail flags appended to the ai-limited-pn wrapper.";
+        };
+      };
+
       open = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -349,6 +420,7 @@ in
     ++ mkTierPackages "locked"
     ++ mkTierPackages "limited"
     ++ mkTierPackages "limited-kvm"
+    ++ mkTierPackages "limited-pn"
     ++ mkTierPackages "open";
   };
 }
