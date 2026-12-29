@@ -1167,6 +1167,17 @@ _: {
   ];
 
   services = {
+    # Anti-bot gateway fleet identity (natu container). Bind network families
+    # and the listener address live here; per-service listen ports are
+    # allocated inside each gated service's anubisGate object below as
+    # contiguous (service, metrics) pairs starting at 4450, so every instance
+    # identity is explicit and stable as the roster evolves.
+    anubis = {
+      bind-network = "tcp";
+      ipv4 = "192.168.5.8";
+      metrics-bind-network = "tcp";
+      protocol = "http";
+    };
     authelia = rec {
       address = "tcp://0.0.0.0:${builtins.toString port}/${subdomain}";
       authelia = false;
@@ -1176,6 +1187,10 @@ _: {
       subdomain = "authelia";
     };
     bazarr = {
+      anubisGate = {
+        metricsPort = 4451;
+        port = 4450;
+      };
       authelia = true;
       ipv4 = "192.168.4.139";
       port = 6767;
@@ -1231,6 +1246,10 @@ _: {
       subdomain = "code";
     };
     deluge = {
+      anubisGate = {
+        metricsPort = 4453;
+        port = 4452;
+      };
       authelia = true;
       ipv4 = "192.168.4.130";
       port = 8112;
@@ -1263,6 +1282,10 @@ _: {
       subdomain = "flaresolverr";
     };
     grafana = {
+      anubisGate = {
+        metricsPort = 4455;
+        port = 4454;
+      };
       authelia = true;
       ipv4 = "192.168.18.2";
       port = 3002;
@@ -1316,6 +1339,10 @@ _: {
       };
     };
     lidarr = {
+      anubisGate = {
+        metricsPort = 4457;
+        port = 4456;
+      };
       authelia = true;
       ipv4 = "192.168.4.133";
       port = 8686;
@@ -1446,6 +1473,10 @@ _: {
       write-api = "api/v1/write";
     };
     prowlarr = {
+      anubisGate = {
+        metricsPort = 4459;
+        port = 4458;
+      };
       authelia = true;
       ipv4 = "192.168.4.137";
       port = 9696;
@@ -1453,6 +1484,10 @@ _: {
       subdomain = "prowlarr";
     };
     radarr = {
+      anubisGate = {
+        metricsPort = 4461;
+        port = 4460;
+      };
       authelia = true;
       ipv4 = "192.168.4.132";
       port = 7878;
@@ -1468,6 +1503,10 @@ _: {
       };
     };
     seerr = {
+      anubisGate = {
+        metricsPort = 4463;
+        port = 4462;
+      };
       authelia = false;
       ipv4 = "192.168.1.220";
       port = 5055;
@@ -1475,6 +1514,10 @@ _: {
       subdomain = "jellyseerr";
     };
     sonarr = {
+      anubisGate = {
+        metricsPort = 4465;
+        port = 4464;
+      };
       authelia = true;
       ipv4 = "192.168.4.131";
       port = 9999;
