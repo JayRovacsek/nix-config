@@ -28,6 +28,7 @@
   # services.minimax-h3 option. Rely on the server's
   # --weight-residency-ttl so unloaded weights free RAM between jobs.
   memoryCeilingMiB ? null,
+  ...
 }:
 let
   serviceConfig = {

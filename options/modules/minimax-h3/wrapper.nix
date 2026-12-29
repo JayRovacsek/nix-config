@@ -75,6 +75,7 @@
   webUi ? null,
   dglDir ? null,
   outputDir ? null,
+  ...
 }:
 let
   sdcpp = pkgs.stable-diffusion-cpp-vulkan;

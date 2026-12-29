@@ -30,6 +30,7 @@
   # Engine package whose .src carries the submodule content. Overridable for
   # tests; production callers pass nothing (single-source discipline).
   sdcppPkg ? pkgs.stable-diffusion-cpp-vulkan,
+  ...
 }:
 let
   frontendRoot = "${sdcppPkg.src}/examples/server/frontend";
