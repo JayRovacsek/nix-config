@@ -361,6 +361,16 @@ in
                 allowUnfree = lib.mkForce true;
                 cudaSupport = true;
               };
+
+              # Guests evaluate with cudaSupport forced on above, so
+              # CUDA-flavoured packages flow into their images. Register the
+              # repo overlay pinning opencv's CUDA_CUDA_LIBRARY to the cudart
+              # driver stub (see overlays/default.nix): nixpkgs.overlays
+              # declared in a module are collected into that guest's package
+              # set at eval time, so the fix applies inside every guest
+              # evaluation regardless of how its pkgset is threaded.
+              nixpkgs.overlays = [ self.overlays.opencv ];
+
               age = {
                 identityPaths = [
                   (guest-contract.agenix-identity-path pokemon.name)

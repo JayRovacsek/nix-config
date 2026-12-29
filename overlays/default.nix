@@ -208,4 +208,28 @@
   waybar = _: prev: {
     inherit (self.inputs.nixpkgs_unstable.legacyPackages.${prev.system}) waybar;
   };
+
+  # The pinned nixpkgs flips opencv's WITH_CUDA on whenever config.cudaSupport
+  # (the cuda package sets enable it fleet-wide), which makes the contrib
+  # cudacodec module probe for CUDA_CUDA_LIBRARY — the proprietary driver
+  # library Nix's sandboxed builders deliberately withhold — and configuration
+  # fails. Upstream master has since fixed this in
+  # pkgs/development/libraries/opencv/4.x.nix by pointing the variable at the
+  # libcuda.so stub shipped inside cudart. Mirror that one-line fix here via
+  # an appended cmake flag rather than borrowing the whole attribute from the
+  # bleeding-edge input (which would drag in unrelated pin drift), so CUDA
+  # builds keep working unmodified. The flag is inert on non-cuda hosts.
+  opencv =
+    _: prev:
+    let
+      opencvStubbed = prev.opencv4.overrideAttrs (old: {
+        cmakeFlags = (old.cmakeFlags or [ ]) ++ [
+          "-DCUDA_CUDA_LIBRARY=${prev.cudaPackages.cuda_cudart}/lib/stubs/libcuda.so"
+        ];
+      });
+    in
+    {
+      opencv = opencvStubbed;
+      opencv4 = opencvStubbed;
+    };
 }

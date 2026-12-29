@@ -20,6 +20,7 @@ in
     self.overlays.makeModulesClosure
     self.overlays.moonlight-wayland
     self.overlays.mpvpaper
+    self.overlays.opencv
     self.overlays.ranger
     self.overlays.waybar
   ];
