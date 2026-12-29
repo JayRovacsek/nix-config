@@ -5,6 +5,14 @@
   ...
 }:
 {
+  # The pinned nixpkgs pythonMetadataCheckHook fails on deluge-gtk's missing
+  # dist-info metadata; the repo overlay (see overlays/default.nix for the
+  # rationale) disables the check for both the `deluge-gtk` attribute and its
+  # `deluge` alias. The module system collects nixpkgs.overlays across all
+  # modules at eval time, so every host importing this module evaluates the
+  # fixed derivation system-wide.
+  nixpkgs.overlays = [ self.overlays.deluge-gtk ];
+
   age = {
     identityPaths = [ "/agenix/id-ed25519-deluge-primary" ];
 

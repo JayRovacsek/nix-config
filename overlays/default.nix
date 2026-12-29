@@ -1,5 +1,24 @@
 { self, ... }:
 {
+  # The pinned nixpkgs pythonMetadataCheckHook resolves the installed
+  # distribution by pname, but the deluge-gtk 2.2.0 sdist ships no matching
+  # dist-info metadata, failing the phase with "No package metadata was found
+  # for deluge-gtk" (same class as pkgs/by-name/gr/graphify, which disables
+  # the hook the same way). Drop the metadata check until upstream packaging
+  # improves. `deluge` is historically an alias of `deluge-gtk`, so both
+  # names are overridden to keep consumers on the fixed derivation.
+  deluge-gtk =
+    _: prev:
+    let
+      delugeGtkFixed = prev.deluge-gtk.overridePythonAttrs (_: {
+        dontCheckPythonMetadata = true;
+      });
+    in
+    {
+      deluge = delugeGtkFixed;
+      deluge-gtk = delugeGtkFixed;
+    };
+
   dockutil-bin = _: prev: {
     dockutil-bin = prev.dockutil.override { fromSource = false; };
   };
