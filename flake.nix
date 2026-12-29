@@ -595,6 +595,16 @@
             };
           }
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            # Anubis gateway fleet checks — reactivated after the orphaning
+            # cleanup 6c6435d1 had merely commented them out. VM tests need a
+            # Linux runner, so they gate identically to bedrock-connect.
+            anubis-integration = import ./tests/anubis-integration.nix {
+              inherit pkgs self;
+            };
+            anubis-proxy = import ./tests/anubis-proxy.nix {
+              inherit pkgs self;
+            };
+
             # BedrockConnect is deliberately Linux-only (see the
             # otherSkipNonLinux note in packages/default.nix), so this VM
             # test can only evaluate on Linux; gating keeps flake checks

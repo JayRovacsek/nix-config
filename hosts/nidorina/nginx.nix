@@ -8,7 +8,9 @@ let
   inherit (self.lib) merge;
   inherit (self.lib.nginx) generate-vhosts;
   inherit (self.common.config.services)
+    anubis
     authelia
+    bazarr
     deluge
     firefox-syncserver
     grafana
@@ -23,6 +25,28 @@ let
     sonarr
     unifi
     ;
+
+  # Forwarding headers Anubis needs to weigh incoming requests correctly
+  # (upstream nginx integration snippet + historical 9ac0f9bd glue). Applied
+  # to the browser-facing base location of every gated service only.
+  anubis-forwarding-headers = ''
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  '';
+
+  # Resolve a gated service name to its dedicated Anubis instance address on
+  # natu. Carve-out locations (API endpoints, websockets, download handlers)
+  # are declared per service below and deliberately untouched: they carry
+  # their own API-key authentication and must never incur a proof-of-work
+  # cost.
+  anubis-gate-target =
+    serviceName:
+    let
+      gate = self.common.config.services.${serviceName}.anubisGate;
+    in
+    "${anubis.protocol}://${anubis.ipv4}:${builtins.toString gate.port}";
 
   authelia-vhost = generate-vhosts {
     inherit config;
@@ -44,11 +68,36 @@ let
     };
   };
 
+  bazarr-vhost = generate-vhosts {
+    inherit config;
+    inherit (bazarr) subdomain;
+    # Public surface for the oddish guest; base leg routes via natu's
+    # Anubis instance (authelia gates it as with the rest of the suite).
+    overrides.locations =
+      let
+        app-proxy-pass = "${bazarr.protocol}://${bazarr.ipv4}:${builtins.toString bazarr.port}";
+      in
+      {
+        "/" = {
+          extraConfig = anubis-forwarding-headers;
+          proxyPass = anubis-gate-target "bazarr";
+        };
+        "~ (/bazarr)?/api" = {
+          extraConfig = "";
+          proxyPass = app-proxy-pass;
+        };
+      };
+  };
+
   deluge-vhost = generate-vhosts {
     inherit config;
     inherit (deluge) subdomain;
-    overrides.locations."/".proxyPass =
-      "${deluge.protocol}://${deluge.ipv4}:${builtins.toString deluge.port}";
+    overrides.locations = {
+      "/" = {
+        extraConfig = anubis-forwarding-headers;
+        proxyPass = anubis-gate-target "deluge";
+      };
+    };
   };
 
   firefox-syncserver-vhost = generate-vhosts {
@@ -64,19 +113,27 @@ let
   grafana-vhost = generate-vhosts {
     inherit config;
     inherit (grafana) subdomain;
-    # WebSocket passthrough for Grafana's live/PushAPI channel. Nginx
-    # proxies upstream as HTTP/1.0 by default, which cannot carry the 101
-    # Switching-Protocols handshake, so pin 1.1 and forward the upgrade
-    # headers; the $connection_upgrade map is emitted unconditionally by the
-    # nixpkgs nginx module. Without this, wss://grafana.*/api/live/ws is
-    # refused (harmonia-vhost below uses the same pairing).
-    overrides.locations."/".extraConfig = ''
-      proxy_http_version 1.1;
-      proxy_set_header Upgrade $http_upgrade;
-      proxy_set_header Connection $connection_upgrade;
-    '';
-    overrides.locations."/".proxyPass =
-      "${grafana.protocol}://${grafana.ipv4}:${builtins.toString grafana.port}";
+    overrides = {
+      locations = {
+        "/" = {
+          # Anubis weighing headers first; then the original WebSocket
+          # passthrough rationale holds unchanged (nginx proxies upstream as
+          # HTTP/1.0 by default, which cannot carry the 101
+          # Switching-Protocols handshake, so pin 1.1 and forward the
+          # upgrade headers; the $connection_upgrade map is emitted
+          # unconditionally by the nixpkgs nginx module — without this,
+          # wss://grafana.*/api/live/ws is refused; harmonia-vhost below
+          # uses the same pairing).
+          extraConfig = anubis-forwarding-headers + ''
+
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+          '';
+          proxyPass = anubis-gate-target "grafana";
+        };
+      };
+    };
   };
 
   harmonia-vhost = generate-vhosts {
@@ -132,8 +189,24 @@ let
     inherit config;
     inherit (seerr) port subdomain;
     overrides = {
+      # Authelia still stands down here (owner ruling): Seerr keeps its own
+      # internal sign-in, but the Anubis challenge now taxes unauthenticated
+      # scrapers at the door before they ever reach it.
       enableAuthelia = false;
-      locations."/".proxyPass = "${seerr.protocol}://${seerr.ipv4}:${builtins.toString seerr.port}";
+      locations = {
+        "/" = {
+          # Stricter than the shared helper on this auth-less tier: pinning
+          # X-Forwarded-For to the immediate peer stops unauthenticated
+          # visitors seeding forged prefixes into Anubis' per-IP weighting.
+          extraConfig = ''
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Forwarded-Proto $scheme;
+          '';
+          proxyPass = anubis-gate-target "seerr";
+        };
+      };
     };
   };
 
@@ -142,15 +215,17 @@ let
     inherit (lidarr) subdomain;
     overrides.locations =
       let
-        proxyPass = "${lidarr.protocol}://${lidarr.ipv4}:${builtins.toString lidarr.port}";
+        api-proxy-pass = "${lidarr.protocol}://${lidarr.ipv4}:${builtins.toString lidarr.port}";
       in
       {
         "/" = {
-          inherit proxyPass;
+          extraConfig = anubis-forwarding-headers;
+          proxyPass = anubis-gate-target "lidarr";
         };
+        # API-key plane stays direct-to-app (unchanged semantics).
         "~ (/lidarr)?/api" = {
           extraConfig = "";
-          inherit proxyPass;
+          proxyPass = api-proxy-pass;
         };
       };
   };
@@ -226,19 +301,21 @@ let
     inherit (prowlarr) subdomain;
     overrides.locations =
       let
-        proxyPass = "${prowlarr.protocol}://${prowlarr.ipv4}:${builtins.toString prowlarr.port}";
+        direct-proxy-pass = "${prowlarr.protocol}://${prowlarr.ipv4}:${builtins.toString prowlarr.port}";
       in
       {
         "/" = {
-          inherit proxyPass;
+          extraConfig = anubis-forwarding-headers;
+          proxyPass = anubis-gate-target "prowlarr";
         };
+        # API/download planes carry their own key auth: direct-to-app.
         "~ (/prowlarr)?(/[0-9]+)?/api" = {
           extraConfig = "";
-          inherit proxyPass;
+          proxyPass = direct-proxy-pass;
         };
         "~ (/prowlarr)?(/[0-9]+)?/download" = {
           extraConfig = "";
-          inherit proxyPass;
+          proxyPass = direct-proxy-pass;
         };
       };
   };
@@ -248,15 +325,17 @@ let
     inherit (radarr) subdomain;
     overrides.locations =
       let
-        proxyPass = "${radarr.protocol}://${radarr.ipv4}:${builtins.toString radarr.port}";
+        api-proxy-pass = "${radarr.protocol}://${radarr.ipv4}:${builtins.toString radarr.port}";
       in
       {
         "/" = {
-          inherit proxyPass;
+          extraConfig = anubis-forwarding-headers;
+          proxyPass = anubis-gate-target "radarr";
         };
+        # API-key plane stays direct-to-app (unchanged semantics).
         "~ (/radarr)?/api" = {
           extraConfig = "";
-          inherit proxyPass;
+          proxyPass = api-proxy-pass;
         };
       };
   };
@@ -266,15 +345,17 @@ let
     inherit (sonarr) subdomain;
     overrides.locations =
       let
-        proxyPass = "${sonarr.protocol}://${sonarr.ipv4}:${builtins.toString sonarr.port}";
+        api-proxy-pass = "${sonarr.protocol}://${sonarr.ipv4}:${builtins.toString sonarr.port}";
       in
       {
         "/" = {
-          inherit proxyPass;
+          extraConfig = anubis-forwarding-headers;
+          proxyPass = anubis-gate-target "sonarr";
         };
+        # API-key plane stays direct-to-app (unchanged semantics).
         "~ (/sonarr)?/api" = {
           extraConfig = "";
-          inherit proxyPass;
+          proxyPass = api-proxy-pass;
         };
       };
   };
@@ -312,6 +393,7 @@ in
 
     virtualHosts = merge [
       authelia-vhost
+      bazarr-vhost
       deluge-vhost
       firefox-syncserver-vhost
       grafana-vhost
