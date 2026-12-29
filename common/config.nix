@@ -720,6 +720,7 @@ _: {
       mediaLibraries = [
         "tv"
         "movies"
+        "downloads"
       ];
       shares = [
         {
