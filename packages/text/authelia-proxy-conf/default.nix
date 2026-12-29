@@ -13,6 +13,19 @@ writeTextFile {
     # * recommendedGzipSettings
     # * recommendedProxySettings
     # * recommendedBrotliSettings
+
+    # nginx does not merge proxy_set_header across scopes: any nested location
+    # declaring its own drops the parent-level set entirely. Redeclare the
+    # parent-scope forwarding headers observed being shadowed here (gixy
+    # proxy_set_header_redefinition) so the authelia-required headers below
+    # complement them rather than silently discard them.
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Server $hostname;
+
     proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
     proxy_set_header X-Forwarded-Uri $request_uri;
     proxy_set_header X-Forwarded-Ssl on;

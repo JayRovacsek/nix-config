@@ -82,7 +82,7 @@ let
           extraConfig = anubis-forwarding-headers;
           proxyPass = anubis-gate-target "bazarr";
         };
-        "~ (/bazarr)?/api" = {
+        "~ ^(/bazarr)?/api" = {
           extraConfig = "";
           proxyPass = app-proxy-pass;
         };
@@ -176,7 +176,7 @@ let
             extraConfig = "";
             inherit proxyPass;
           };
-          "~ (/jellyfin)?/socket" = {
+          "~ ^(/jellyfin)?/socket" = {
             extraConfig = "";
             inherit proxyPass;
             proxyWebsockets = true;
@@ -223,7 +223,7 @@ let
           proxyPass = anubis-gate-target "lidarr";
         };
         # API-key plane stays direct-to-app (unchanged semantics).
-        "~ (/lidarr)?/api" = {
+        "~ ^(/lidarr)?/api" = {
           extraConfig = "";
           proxyPass = api-proxy-pass;
         };
@@ -239,7 +239,7 @@ let
           allow 127.0.0.1;
           deny all;
         '';
-        proxyPass = "https://127.0.0.1/nginx_status";
+        proxyPass = "https://127.0.0.1/nginx_status/";
       };
     };
   };
@@ -309,11 +309,11 @@ let
           proxyPass = anubis-gate-target "prowlarr";
         };
         # API/download planes carry their own key auth: direct-to-app.
-        "~ (/prowlarr)?(/[0-9]+)?/api" = {
+        "~ ^(/prowlarr)?(/[0-9]+)?/api" = {
           extraConfig = "";
           proxyPass = direct-proxy-pass;
         };
-        "~ (/prowlarr)?(/[0-9]+)?/download" = {
+        "~ ^(/prowlarr)?(/[0-9]+)?/download" = {
           extraConfig = "";
           proxyPass = direct-proxy-pass;
         };
@@ -333,7 +333,7 @@ let
           proxyPass = anubis-gate-target "radarr";
         };
         # API-key plane stays direct-to-app (unchanged semantics).
-        "~ (/radarr)?/api" = {
+        "~ ^(/radarr)?/api" = {
           extraConfig = "";
           proxyPass = api-proxy-pass;
         };
@@ -353,7 +353,7 @@ let
           proxyPass = anubis-gate-target "sonarr";
         };
         # API-key plane stays direct-to-app (unchanged semantics).
-        "~ (/sonarr)?/api" = {
+        "~ ^(/sonarr)?/api" = {
           extraConfig = "";
           proxyPass = api-proxy-pass;
         };
