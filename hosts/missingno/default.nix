@@ -55,6 +55,7 @@ in
       lix
       logging
       lorri
+      minimax-h3
       nix
       nix-topology
       openssh

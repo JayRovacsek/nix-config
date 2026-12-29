@@ -10,6 +10,7 @@ let
   inherit (self.packages.${system})
     anthropic-skills
     dbt-agent-skills
+    minimax-h3-skills
     rea
     superpowers
     wshobson-agents
@@ -218,6 +219,27 @@ let
       running-dbt-commands = "${dbt-agent-skills}/share/skills/running-dbt-commands";
       troubleshooting-dbt-job-errors = "${dbt-agent-skills}/share/skills/troubleshooting-dbt-job-errors";
       using-dbt-for-analytics-engineering = "${dbt-agent-skills}/share/skills/using-dbt-for-analytics-engineering";
+    }
+    # MiniMax H3 — the video-generator's prompt skills
+    # (packages/other/minimax-h3-skills, pinned at upstream revision
+    # 199b7d0e1fd95e7b3eafa8c15eca692534142427 and audited there; the
+    # derivation strips the bilingual SKILL.cn.md companions on
+    # operator instruction, so only the English definitions ship).
+    // {
+      "3d-animation-short-generator" = "${minimax-h3-skills}/share/skills/3d-animation-short-generator";
+      "brand-promo-video-generator" = "${minimax-h3-skills}/share/skills/brand-promo-video-generator";
+      "co-op-game-intro-generator" = "${minimax-h3-skills}/share/skills/co-op-game-intro-generator";
+      "h3-prompt-writing" = "${minimax-h3-skills}/share/skills/h3-prompt-writing";
+      "handdrawn-live-video-generator" =
+        "${minimax-h3-skills}/share/skills/handdrawn-live-video-generator";
+      "minimalist-product-ad-generator" =
+        "${minimax-h3-skills}/share/skills/minimalist-product-ad-generator";
+      "music-video-subtitle-generator" =
+        "${minimax-h3-skills}/share/skills/music-video-subtitle-generator";
+      "paper-collage-explainer-generator" =
+        "${minimax-h3-skills}/share/skills/paper-collage-explainer-generator";
+      "papercraft-stop-motion-explainer" =
+        "${minimax-h3-skills}/share/skills/papercraft-stop-motion-explainer";
     }
     # REA (Reverse Engineer Anything) — the full upstream skill suite:
     # the published `skills/` artefact plus the auxiliary skills that
