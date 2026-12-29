@@ -12,8 +12,6 @@ in
   # regenerating invalidates previously-paired sessions/devices. Re-create by
   # encrypting anew against these four recipients — never hand-edit ciphertext.
   "password.age".publicKeys = with keys; [
-    hardware-token-primary-key
-    hardware-token-secondary-key
     jay-primary-key
     jay-secondary-key
   ];
