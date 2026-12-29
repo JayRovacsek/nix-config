@@ -61,7 +61,11 @@ let
           "/" = {
             inherit proxyPass;
           };
-          "/api/verify" = {
+          # Widened from "/api/verify" to the whole auth-control plane to
+          # match the linuxserver reverse-proxy-confs template (2025/07/18)
+          # and the anchored carve-out convention used by the arr family
+          # below. Anchored so gixy's unanchored_regex check stays quiet.
+          "~ ^(/authelia)?/api" = {
             inherit proxyPass;
           };
         };
@@ -363,8 +367,18 @@ let
   unifi-vhost = generate-vhosts {
     inherit config;
     inherit (unifi) subdomain;
-    overrides.locations."/".proxyPass =
-      "${unifi.protocol}://${unifi.ipv4}:${builtins.toString unifi.port}";
+    overrides.locations."/" = {
+      # Unifi Console polls in near-real-time; buffered responses stall it.
+      # Mirrors the linuxserver reverse-proxy-confs unifi-controller template
+      # (proxy_buffering off on the controller location). Issued via
+      # extraConfig because this nixpkgs pin exposes no proxyBuffering
+      # location option; covered by the module's built-in proxy_buffering_off
+      # gixy skip.
+      extraConfig = ''
+        proxy_buffering off;
+      '';
+      proxyPass = "${unifi.protocol}://${unifi.ipv4}:${builtins.toString unifi.port}";
+    };
   };
 in
 {
