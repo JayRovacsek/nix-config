@@ -2,7 +2,6 @@
   pkgs,
   lib,
   # osConfig,
-  self,
   ...
 }:
 {
@@ -10,9 +9,6 @@
     config.permittedInsecurePackages = [
       "electron-36.9.5"
       "qtwebengine-5.15.19"
-    ];
-    overlays = [
-      self.overlays.jellyfin-wayland
     ];
   };
 
