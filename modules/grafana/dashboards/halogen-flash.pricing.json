@@ -1,0 +1,706 @@
+{
+  "generated_utc": "2026-12-30T23:59:59Z",
+  "source_url": "https://openrouter.ai/api/v1/models",
+  "raw_payload_sha256": "ef189c6d53b6a41a9afcbf79eca4c8f0bc2556d90a13146703e55095ba451eb0",
+  "recency_anchor_utc": "2026-12-30T00:00:00Z",
+  "recency_months": 6,
+  "rho_measured": 0.99,
+  "rho_window_days": 30,
+  "exclusion_ledger": {
+    "stage": "catalogue-sanitisation",
+    "examined_rows": 491,
+    "dropped_sanitisation": 331,
+    "unknown_author_dropped": 79,
+    "quarantined_for_human_review": 13,
+    "survivor_offerings": 68,
+    "survivor_models": 68,
+    "median_dedupe_collision_groups": 0,
+    "per_reason": {
+      "tagged_variant_excluded": 134,
+      "price_leg_invalid": 10,
+      "outside_recency_window": 187,
+      "unknown_author": 79,
+      "quarantined_author": 13
+    }
+  },
+  "quarantine_report": [
+    {
+      "index": 13,
+      "id": "~google/gemini-helium-latest",
+      "author_segment": "~google",
+      "keyword_matched": "gemini",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 41,
+      "id": "~google/gemini-carbon-latest",
+      "author_segment": "~google",
+      "keyword_matched": "gemini",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 42,
+      "id": "~google/gemini-neon-latest",
+      "author_segment": "~google",
+      "keyword_matched": "gemini",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 43,
+      "id": "~moonshotai/kimi-pro-latest",
+      "author_segment": "~moonshotai",
+      "keyword_matched": "kimi",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 155,
+      "id": "~deepseek/deepseek-pro-latest",
+      "author_segment": "~deepseek",
+      "keyword_matched": "deepseek",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 156,
+      "id": "~deepseek/deepseek-flash-latest",
+      "author_segment": "~deepseek",
+      "keyword_matched": "deepseek",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 160,
+      "id": "~openai/gpt-astra-latest",
+      "author_segment": "~openai",
+      "keyword_matched": "gpt-",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 161,
+      "id": "~openai/gpt-sol-latest",
+      "author_segment": "~openai",
+      "keyword_matched": "gpt-",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 162,
+      "id": "~openai/gpt-terra-latest",
+      "author_segment": "~openai",
+      "keyword_matched": "gpt-",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 163,
+      "id": "~openai/gpt-luna-latest",
+      "author_segment": "~openai",
+      "keyword_matched": "gpt-",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 180,
+      "id": "~z-ai/glm-flash-latest",
+      "author_segment": "~z-ai",
+      "keyword_matched": "glm-",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 189,
+      "id": "~z-ai/glm-latest",
+      "author_segment": "~z-ai",
+      "keyword_matched": "glm-",
+      "adjudication": "flagged for human review; never auto-assigned"
+    },
+    {
+      "index": 214,
+      "id": "~deepseek/deepseek-v4-flash-latest",
+      "author_segment": "~deepseek",
+      "keyword_matched": "deepseek",
+      "adjudication": "flagged for human review; never auto-assigned"
+    }
+  ],
+  "families": {
+    "Google": {
+      "n_models": 14,
+      "models": [
+        {
+          "id": "google/gemini-3.1-flash-lite-image",
+          "pin_per_Mtok": 0.25,
+          "pout_per_Mtok": 1.5,
+          "created_iso": "2026-06-30T16:33:45Z"
+        },
+        {
+          "id": "google/gemini-3.5-flash-lite",
+          "pin_per_Mtok": 0.3,
+          "pout_per_Mtok": 2.5,
+          "created_iso": "2026-07-21T15:12:06Z"
+        },
+        {
+          "id": "google/gemini-3.6-flash",
+          "pin_per_Mtok": 0.75,
+          "pout_per_Mtok": 3.75,
+          "created_iso": "2026-07-21T15:12:13Z"
+        },
+        {
+          "id": "google/gemini-3.7-flash",
+          "pin_per_Mtok": 0.75,
+          "pout_per_Mtok": 3.75,
+          "created_iso": "2026-08-13T17:03:01Z"
+        },
+        {
+          "id": "google/gemini-3.8-flash",
+          "pin_per_Mtok": 0.825,
+          "pout_per_Mtok": 4.125,
+          "created_iso": "2026-09-02T15:14:16Z"
+        },
+        {
+          "id": "google/gemini-4-argon",
+          "pin_per_Mtok": 4.0,
+          "pout_per_Mtok": 20.0,
+          "created_iso": "2026-10-13T16:04:37Z"
+        },
+        {
+          "id": "google/gemini-4-carbon",
+          "pin_per_Mtok": 4.0,
+          "pout_per_Mtok": 20.0,
+          "created_iso": "2026-11-10T16:07:51Z"
+        },
+        {
+          "id": "google/gemini-4-hydrogen",
+          "pin_per_Mtok": 1.5,
+          "pout_per_Mtok": 7.5,
+          "created_iso": "2026-11-12T18:01:00Z"
+        },
+        {
+          "id": "google/gemini-4-neon",
+          "pin_per_Mtok": 3.0,
+          "pout_per_Mtok": 15.0,
+          "created_iso": "2026-11-18T13:02:57Z"
+        },
+        {
+          "id": "google/gemini-helium",
+          "pin_per_Mtok": 1.5,
+          "pout_per_Mtok": 7.5,
+          "created_iso": "2026-12-18T16:45:38Z"
+        },
+        {
+          "id": "google/gemini-nano-banana-2.1",
+          "pin_per_Mtok": 1.5,
+          "pout_per_Mtok": 7.5,
+          "created_iso": "2026-10-06T15:33:45Z"
+        },
+        {
+          "id": "google/gemini-nano-banana-3",
+          "pin_per_Mtok": 1.5,
+          "pout_per_Mtok": 7.5,
+          "created_iso": "2026-12-08T17:02:46Z"
+        },
+        {
+          "id": "google/gemini-omni-1.1-flash",
+          "pin_per_Mtok": 1.5,
+          "pout_per_Mtok": 9.0,
+          "created_iso": "2026-11-04T20:54:28Z"
+        },
+        {
+          "id": "google/gemini-omni-1.2-flash",
+          "pin_per_Mtok": 1.5,
+          "pout_per_Mtok": 9.0,
+          "created_iso": "2026-11-05T17:16:01Z"
+        }
+      ],
+      "budget_decile": {
+        "skus": ["google/gemini-3.5-flash-lite", "google/gemini-3.6-flash"],
+        "floor_sku": "google/gemini-3.5-flash-lite",
+        "ceil_sku": "google/gemini-3.6-flash",
+        "fraction": 0.3,
+        "blended_per_Mtok": 0.4594,
+        "pin_per_Mtok": 0.435,
+        "pout_per_Mtok": 2.875
+      },
+      "premium_decile": {
+        "skus": ["google/gemini-4-neon", "google/gemini-4-argon"],
+        "floor_sku": "google/gemini-4-neon",
+        "ceil_sku": "google/gemini-4-argon",
+        "fraction": 0.7,
+        "blended_per_Mtok": 3.848,
+        "pin_per_Mtok": 3.7,
+        "pout_per_Mtok": 18.5
+      }
+    },
+    "Anthropic": {
+      "n_models": 12,
+      "models": [
+        {
+          "id": "anthropic/claude-fable-5.1",
+          "pin_per_Mtok": 10.0,
+          "pout_per_Mtok": 50.0,
+          "created_iso": "2026-09-01T18:03:58Z"
+        },
+        {
+          "id": "anthropic/claude-fable-5.2",
+          "pin_per_Mtok": 8.0,
+          "pout_per_Mtok": 40.0,
+          "created_iso": "2026-11-09T19:49:41Z"
+        },
+        {
+          "id": "anthropic/claude-haiku-5.5",
+          "pin_per_Mtok": 0.1,
+          "pout_per_Mtok": 0.5,
+          "created_iso": "2026-10-07T18:31:23Z"
+        },
+        {
+          "id": "anthropic/claude-mythos-5",
+          "pin_per_Mtok": 10.0,
+          "pout_per_Mtok": 50.0,
+          "created_iso": "2026-10-29T15:20:54Z"
+        },
+        {
+          "id": "anthropic/claude-mythos-5.1",
+          "pin_per_Mtok": 10.0,
+          "pout_per_Mtok": 50.0,
+          "created_iso": "2026-10-29T15:20:52Z"
+        },
+        {
+          "id": "anthropic/claude-mythos-5.2",
+          "pin_per_Mtok": 8.0,
+          "pout_per_Mtok": 40.0,
+          "created_iso": "2026-11-09T01:56:55Z"
+        },
+        {
+          "id": "anthropic/claude-opus-5",
+          "pin_per_Mtok": 5.0,
+          "pout_per_Mtok": 25.0,
+          "created_iso": "2026-07-24T17:02:24Z"
+        },
+        {
+          "id": "anthropic/claude-opus-5.5",
+          "pin_per_Mtok": 4.0,
+          "pout_per_Mtok": 20.0,
+          "created_iso": "2026-09-22T16:32:12Z"
+        },
+        {
+          "id": "anthropic/claude-opus-5.6",
+          "pin_per_Mtok": 4.0,
+          "pout_per_Mtok": 20.0,
+          "created_iso": "2026-12-21T18:22:39Z"
+        },
+        {
+          "id": "anthropic/claude-sonnet-5",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-06-30T18:11:23Z"
+        },
+        {
+          "id": "anthropic/claude-sonnet-5.5",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-09-28T18:04:46Z"
+        },
+        {
+          "id": "anthropic/claude-sonnet-5.6",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-12-21T18:22:38Z"
+        }
+      ],
+      "budget_decile": {
+        "skus": ["anthropic/claude-sonnet-5", "anthropic/claude-sonnet-5.5"],
+        "floor_sku": "anthropic/claude-sonnet-5",
+        "ceil_sku": "anthropic/claude-sonnet-5.5",
+        "fraction": 0.1,
+        "blended_per_Mtok": 2.08,
+        "pin_per_Mtok": 2.0,
+        "pout_per_Mtok": 10.0
+      },
+      "premium_decile": {
+        "skus": ["anthropic/claude-fable-5.1", "anthropic/claude-mythos-5"],
+        "floor_sku": "anthropic/claude-fable-5.1",
+        "ceil_sku": "anthropic/claude-mythos-5",
+        "fraction": 0.9,
+        "blended_per_Mtok": 10.4,
+        "pin_per_Mtok": 10.0,
+        "pout_per_Mtok": 50.0
+      }
+    },
+    "OpenAI": {
+      "n_models": 23,
+      "models": [
+        {
+          "id": "openai/gpt-5.6-cyber",
+          "pin_per_Mtok": 12.5,
+          "pout_per_Mtok": 75.0,
+          "created_iso": "2026-10-29T15:20:56Z"
+        },
+        {
+          "id": "openai/gpt-5.6-luna",
+          "pin_per_Mtok": 0.2,
+          "pout_per_Mtok": 1.2,
+          "created_iso": "2026-07-09T09:54:24Z"
+        },
+        {
+          "id": "openai/gpt-5.6-luna-pro",
+          "pin_per_Mtok": 0.2,
+          "pout_per_Mtok": 1.2,
+          "created_iso": "2026-07-09T09:54:27Z"
+        },
+        {
+          "id": "openai/gpt-5.6-sol",
+          "pin_per_Mtok": 5.5,
+          "pout_per_Mtok": 33.0,
+          "created_iso": "2026-07-09T09:54:10Z"
+        },
+        {
+          "id": "openai/gpt-5.6-sol-pro",
+          "pin_per_Mtok": 5.0,
+          "pout_per_Mtok": 30.0,
+          "created_iso": "2026-07-09T09:54:14Z"
+        },
+        {
+          "id": "openai/gpt-5.6-terra",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 12.0,
+          "created_iso": "2026-07-09T09:54:17Z"
+        },
+        {
+          "id": "openai/gpt-5.6-terra-pro",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 12.0,
+          "created_iso": "2026-07-09T09:54:21Z"
+        },
+        {
+          "id": "openai/gpt-6-astra",
+          "pin_per_Mtok": 10.0,
+          "pout_per_Mtok": 50.0,
+          "created_iso": "2026-09-04T20:13:58Z"
+        },
+        {
+          "id": "openai/gpt-6-astra-pro",
+          "pin_per_Mtok": 10.0,
+          "pout_per_Mtok": 50.0,
+          "created_iso": "2026-09-04T20:13:55Z"
+        },
+        {
+          "id": "openai/gpt-6-luna",
+          "pin_per_Mtok": 0.1,
+          "pout_per_Mtok": 0.5,
+          "created_iso": "2026-09-22T18:13:06Z"
+        },
+        {
+          "id": "openai/gpt-6-luna-pro",
+          "pin_per_Mtok": 0.1,
+          "pout_per_Mtok": 0.5,
+          "created_iso": "2026-09-22T18:13:11Z"
+        },
+        {
+          "id": "openai/gpt-6-sol",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-09-22T18:12:55Z"
+        },
+        {
+          "id": "openai/gpt-6-sol-pro",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-09-22T18:13:01Z"
+        },
+        {
+          "id": "openai/gpt-6.1-sol",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-09-29T17:28:02Z"
+        },
+        {
+          "id": "openai/gpt-6.1-sol-pro",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-09-29T17:28:06Z"
+        },
+        {
+          "id": "openai/gpt-6.1-terra",
+          "pin_per_Mtok": 1.0,
+          "pout_per_Mtok": 5.0,
+          "created_iso": "2026-10-26T18:13:29Z"
+        },
+        {
+          "id": "openai/gpt-6.1-terra-pro",
+          "pin_per_Mtok": 1.0,
+          "pout_per_Mtok": 5.0,
+          "created_iso": "2026-10-26T18:15:56Z"
+        },
+        {
+          "id": "openai/gpt-6.2-astra",
+          "pin_per_Mtok": 8.0,
+          "pout_per_Mtok": 40.0,
+          "created_iso": "2026-11-17T18:00:23Z"
+        },
+        {
+          "id": "openai/gpt-6.2-astra-pro",
+          "pin_per_Mtok": 8.0,
+          "pout_per_Mtok": 40.0,
+          "created_iso": "2026-11-17T18:00:32Z"
+        },
+        {
+          "id": "openai/gpt-6.2-cyber",
+          "pin_per_Mtok": 40.0,
+          "pout_per_Mtok": 200.0,
+          "created_iso": "2026-12-21T21:25:42Z"
+        },
+        {
+          "id": "openai/gpt-6.2-sol",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-11-17T17:59:31Z"
+        },
+        {
+          "id": "openai/gpt-6.2-sol-pro",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 10.0,
+          "created_iso": "2026-11-17T18:00:09Z"
+        },
+        {
+          "id": "openai/gpt-6.3-astra",
+          "pin_per_Mtok": 8.0,
+          "pout_per_Mtok": 40.0,
+          "created_iso": "2026-12-11T13:42:30Z"
+        }
+      ],
+      "budget_decile": {
+        "skus": ["openai/gpt-5.6-luna", "openai/gpt-5.6-luna-pro"],
+        "floor_sku": "openai/gpt-5.6-luna",
+        "ceil_sku": "openai/gpt-5.6-luna-pro",
+        "fraction": 0.2,
+        "blended_per_Mtok": 0.21,
+        "pin_per_Mtok": 0.2,
+        "pout_per_Mtok": 1.2
+      },
+      "premium_decile": {
+        "skus": ["openai/gpt-6-astra", "openai/gpt-6-astra-pro"],
+        "floor_sku": "openai/gpt-6-astra",
+        "ceil_sku": "openai/gpt-6-astra-pro",
+        "fraction": 0.8,
+        "blended_per_Mtok": 10.4,
+        "pin_per_Mtok": 10.0,
+        "pout_per_Mtok": 50.0
+      }
+    },
+    "Mistral": {
+      "n_models": 4,
+      "models": [
+        {
+          "id": "mistralai/mistral-5-flash",
+          "pin_per_Mtok": 0.084,
+          "pout_per_Mtok": 0.24,
+          "created_iso": "2026-12-17T15:51:29Z"
+        },
+        {
+          "id": "mistralai/mistral-5-nano",
+          "pin_per_Mtok": 0.042,
+          "pout_per_Mtok": 0.12,
+          "created_iso": "2026-12-17T15:51:29Z"
+        },
+        {
+          "id": "mistralai/mistral-large-4-0",
+          "pin_per_Mtok": 0.7,
+          "pout_per_Mtok": 2.1,
+          "created_iso": "2026-10-06T13:42:02Z"
+        },
+        {
+          "id": "mistralai/pixtral-large-2502",
+          "pin_per_Mtok": 2.0,
+          "pout_per_Mtok": 6.0,
+          "created_iso": "2026-11-20T00:51:05Z"
+        }
+      ],
+      "budget_decile": {
+        "skus": ["mistralai/mistral-5-nano", "mistralai/mistral-5-flash"],
+        "floor_sku": "mistralai/mistral-5-nano",
+        "ceil_sku": "mistralai/mistral-5-flash",
+        "fraction": 0.3,
+        "blended_per_Mtok": 0.055614,
+        "pin_per_Mtok": 0.0546,
+        "pout_per_Mtok": 0.156
+      },
+      "premium_decile": {
+        "skus": ["mistralai/mistral-large-4-0", "mistralai/pixtral-large-2502"],
+        "floor_sku": "mistralai/mistral-large-4-0",
+        "ceil_sku": "mistralai/pixtral-large-2502",
+        "fraction": 0.7,
+        "blended_per_Mtok": 1.6422,
+        "pin_per_Mtok": 1.61,
+        "pout_per_Mtok": 4.83
+      }
+    },
+    "DeepSeek": {
+      "n_models": 6,
+      "models": [
+        {
+          "id": "deepseek/deepseek-v4-flash-0731",
+          "pin_per_Mtok": 0.06,
+          "pout_per_Mtok": 0.18,
+          "created_iso": "2026-07-31T06:21:48Z"
+        },
+        {
+          "id": "deepseek/deepseek-v4-flash-vision-exp",
+          "pin_per_Mtok": 0.2156,
+          "pout_per_Mtok": 0.6468,
+          "created_iso": "2026-08-21T11:26:03Z"
+        },
+        {
+          "id": "deepseek/deepseek-v4-pro-0813",
+          "pin_per_Mtok": 1.32,
+          "pout_per_Mtok": 3.96,
+          "created_iso": "2026-08-12T15:42:44Z"
+        },
+        {
+          "id": "deepseek/deepseek-v4.1-flash",
+          "pin_per_Mtok": 0.13,
+          "pout_per_Mtok": 0.59,
+          "created_iso": "2026-09-10T06:21:25Z"
+        },
+        {
+          "id": "deepseek/deepseek-v4.1-flash-1017",
+          "pin_per_Mtok": 0.04,
+          "pout_per_Mtok": 0.3,
+          "created_iso": "2026-10-17T08:27:04Z"
+        },
+        {
+          "id": "deepseek/deepseek-v4.1-flash-1214",
+          "pin_per_Mtok": 0.15,
+          "pout_per_Mtok": 0.6,
+          "created_iso": "2026-12-14T12:23:00Z"
+        }
+      ],
+      "budget_decile": {
+        "skus": [
+          "deepseek/deepseek-v4.1-flash-1017",
+          "deepseek/deepseek-v4-flash-0731"
+        ],
+        "floor_sku": "deepseek/deepseek-v4.1-flash-1017",
+        "ceil_sku": "deepseek/deepseek-v4-flash-0731",
+        "fraction": 0.5,
+        "blended_per_Mtok": 0.0519,
+        "pin_per_Mtok": 0.05,
+        "pout_per_Mtok": 0.24
+      },
+      "premium_decile": {
+        "skus": [
+          "deepseek/deepseek-v4-flash-vision-exp",
+          "deepseek/deepseek-v4-pro-0813"
+        ],
+        "floor_sku": "deepseek/deepseek-v4-flash-vision-exp",
+        "ceil_sku": "deepseek/deepseek-v4-pro-0813",
+        "fraction": 0.5,
+        "blended_per_Mtok": 0.783156,
+        "pin_per_Mtok": 0.7678,
+        "pout_per_Mtok": 2.3034
+      }
+    },
+    "Moonshot/Kimi": {
+      "n_models": 3,
+      "models": [
+        {
+          "id": "moonshotai/kimi-k3",
+          "pin_per_Mtok": 0.192,
+          "pout_per_Mtok": 15.9,
+          "created_iso": "2026-07-16T15:30:58Z"
+        },
+        {
+          "id": "moonshotai/kimi-k3.1-pro",
+          "pin_per_Mtok": 0.3,
+          "pout_per_Mtok": 8.0,
+          "created_iso": "2026-10-23T17:56:28Z"
+        },
+        {
+          "id": "moonshotai/kimi-k3.2-flash",
+          "pin_per_Mtok": 0.3,
+          "pout_per_Mtok": 1.2,
+          "created_iso": "2026-12-25T13:57:46Z"
+        }
+      ],
+      "budget_decile": {
+        "skus": ["moonshotai/kimi-k3.2-flash", "moonshotai/kimi-k3"],
+        "floor_sku": "moonshotai/kimi-k3.2-flash",
+        "ceil_sku": "moonshotai/kimi-k3",
+        "fraction": 0.2,
+        "blended_per_Mtok": 0.317016,
+        "pin_per_Mtok": 0.2784,
+        "pout_per_Mtok": 4.14
+      },
+      "premium_decile": {
+        "skus": ["moonshotai/kimi-k3", "moonshotai/kimi-k3.1-pro"],
+        "floor_sku": "moonshotai/kimi-k3",
+        "ceil_sku": "moonshotai/kimi-k3.1-pro",
+        "fraction": 0.8,
+        "blended_per_Mtok": 0.371416,
+        "pin_per_Mtok": 0.2784,
+        "pout_per_Mtok": 9.58
+      }
+    },
+    "Z.AI/GLM": {
+      "n_models": 6,
+      "models": [
+        {
+          "id": "z-ai/glm-5.3",
+          "pin_per_Mtok": 0.0774,
+          "pout_per_Mtok": 1.554,
+          "created_iso": "2026-08-18T20:57:35Z"
+        },
+        {
+          "id": "z-ai/glm-5.3-flash",
+          "pin_per_Mtok": 0.075,
+          "pout_per_Mtok": 0.25,
+          "created_iso": "2026-08-26T13:59:01Z"
+        },
+        {
+          "id": "z-ai/glm-5.3-flashx",
+          "pin_per_Mtok": 0.37,
+          "pout_per_Mtok": 1.25,
+          "created_iso": "2026-09-18T15:07:00Z"
+        },
+        {
+          "id": "z-ai/glm-5.3-flashx-legal",
+          "pin_per_Mtok": 0.37,
+          "pout_per_Mtok": 1.25,
+          "created_iso": "2026-11-02T13:29:14Z"
+        },
+        {
+          "id": "z-ai/glm-5.3-prime",
+          "pin_per_Mtok": 1.68,
+          "pout_per_Mtok": 5.28,
+          "created_iso": "2026-09-23T21:40:51Z"
+        },
+        {
+          "id": "z-ai/glm-5.4",
+          "pin_per_Mtok": 1.4,
+          "pout_per_Mtok": 4.4,
+          "created_iso": "2026-12-02T04:47:16Z"
+        }
+      ],
+      "budget_decile": {
+        "skus": ["z-ai/glm-5.3-flash", "z-ai/glm-5.3"],
+        "floor_sku": "z-ai/glm-5.3-flash",
+        "ceil_sku": "z-ai/glm-5.3",
+        "fraction": 0.5,
+        "blended_per_Mtok": 0.084458,
+        "pin_per_Mtok": 0.0762,
+        "pout_per_Mtok": 0.902
+      },
+      "premium_decile": {
+        "skus": ["z-ai/glm-5.4", "z-ai/glm-5.3-prime"],
+        "floor_sku": "z-ai/glm-5.4",
+        "ceil_sku": "z-ai/glm-5.3-prime",
+        "fraction": 0.5,
+        "blended_per_Mtok": 1.573,
+        "pin_per_Mtok": 1.54,
+        "pout_per_Mtok": 4.84
+      }
+    }
+  },
+  "notes": [
+    "Meta/Llama deliberately excluded: no Meta model qualified within the recency window as at the 2026-12-30 lock of this methodology (historical decision; the window itself is parameterised and re-derived on every refresh).",
+    "Prompt tokens are billed at the FULL input rate for cross-vendor fairness; cache-discounted input pricing is not modelled.",
+    "Free tiers and ':tagged' serving variants are excluded by design (drop-and-tally in the exclusion ledger, never stripped back on).",
+    "Recency window anchored at 2026-12-30T00:00:00Z UTC using whole-calendar-month subtraction with day clamping: 6 calendar months => listings older than 2026-06-30T00:00:00Z fall outside; creations at or after 2026-12-31T00:00:00Z (anchor + 1 day) are rejected as timestamp poison.",
+    "Prompt share rho=0.990000 sourced from: previous-snapshot.",
+    "Blended-rank bands are EQUAL-WEIGHT p10/p90 of each family's blended rate distribution; edge pairs interpolate between real bracketing SKUs (see 'floor_sku'/'ceil_sku'/'fraction' per edge).",
+    "Family-floor counts UNIQUE MODELS after de-duplication; 'survivor_offerings' in the ledger counts pre-dedupe rows and 'survivor_models' post-dedupe — divergent duplicate legs resolve to per-leg medians and bump the collision counter.",
+    "Rates are USD per million tokens, rounded to 6 decimal places; the viewer rescales via the usd_scale textbox variable (never by editing this frozen file)."
+  ]
+}
