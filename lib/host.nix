@@ -44,6 +44,18 @@ let
       modules = [ self.nixosModules.build-container-shim ];
     };
 
+  # Microvm analogue of extend-host-as-container (same rationale: a guest
+  # has no physical boot disk, so the standalone exposure stands down the
+  # boot assertions via the microvm build shim; on dragonite the RUNNING
+  # guest is the adapter's nested microvm.vms.<name> evaluation, this
+  # registration only gives the guest first-class-host status for topology,
+  # CI eval and build-vm experimentation).
+  extend-host-as-microvm =
+    cfg: name:
+    (extend-host cfg name).extendModules {
+      modules = [ self.nixosModules.build-microvm-shim ];
+    };
+
   make-host =
     package-set: name: system-builder:
     let
@@ -103,6 +115,7 @@ in
   inherit
     extend-host
     extend-host-as-container
+    extend-host-as-microvm
     extend-microvm
     make-host
     make-minimal-host
