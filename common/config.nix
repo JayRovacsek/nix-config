@@ -651,7 +651,6 @@ _: {
         }
       ];
       macAddress = "02:42:c0:a8:05:03";
-      publicHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJgL/X0/b8ONf62/torBC/+0e/ho2F0CT533Z5rG8NJl root@nidorina";
       shares = [
         {
           hostPath = "/var/lib/private/ddclient";
