@@ -16,6 +16,8 @@ in
 
   linux = [
     self.overlays.aggregateModules
+    self.overlays.handbrake
+    self.overlays.onnxruntime
     self.overlays.opencv
   ];
 

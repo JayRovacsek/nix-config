@@ -77,4 +77,65 @@ _: {
       opencv = opencvStubbed;
       opencv4 = opencvStubbed;
     };
+
+  # Handbrake's private ffmpeg-hb derivation layers the A-series patches from
+  # its vendored contrib/ffmpeg tree — written against the ffmpeg 8.0.2/8.1.2
+  # vintage HandBrake tracks — onto nixpkgs' ffmpeg_8-full, which has since
+  # moved to 8.1.4. The A26 movenc fix (fix
+  # mov_create_dvd_sub_decoder_specific_info) has landed upstream in ffmpeg
+  # itself, so patch detects it as already applied, exits non-zero, and the
+  # derivation fails. This only surfaces when ffmpeg-hb must be built from
+  # source: the cuda-flavoured guest package sets have no binary-cache
+  # coverage. The expression let-binds ffmpeg-hb privately (only passthru
+  # exposes it), so remap handbrake's buildInputs and filter the now-redundant
+  # patch from whichever input carries it — a semantic no-op, since the fix is
+  # already in the base tree. Drop this override once a nixpkgs pin bumps past
+  # the conflict.
+  handbrake = _: prev: {
+    handbrake = prev.handbrake.overrideAttrs (old: {
+      buildInputs = builtins.map (
+        d:
+        if builtins.any (p: builtins.match ".*/A26-.*" (toString p) != null) (d.patches or [ ]) then
+          d.overrideAttrs (o: {
+            patches = builtins.filter (p: builtins.match ".*/A26-.*" (toString p) == null) (o.patches or [ ]);
+          })
+        else
+          d
+      ) (old.buildInputs or [ ]);
+    });
+  };
+
+  # Immich's ML stack evaluates onnxruntime with cudaSupport forced on, which
+  # hands CUDA 13.5's full support list to CMAKE_CUDA_ARCHITECTURES. The
+  # vendored FP4 MoE kernels instantiate cvt.e2m1x2.f32 for plain sm_107
+  # under an architecture guard, but that instruction family needs an
+  # accelerated (a-suffix) target, so ptxas hard-aborts the translation unit
+  # ("Ptx assembly aborted due to errors") and sinks nidoking's
+  # immich-machine-learning closure — and thereby dragonite's toplevel —
+  # since no binary cache covers the cuda flavour. Drop the lone
+  # unacceleratable entry from the rendered flag: every mainstream target
+  # survives, and FP4 MoE — unused by immich's CLIP/OCR models — stays
+  # compilable on the accelerated targets. Revisit when an upstream pin
+  # fixes the guard or narrows the list.
+  onnxruntime = _: prev: {
+    onnxruntime = prev.onnxruntime.overrideAttrs (old: {
+      cmakeFlags = builtins.map (
+        f:
+        if builtins.isString f then
+          let
+            s = f;
+            m = builtins.match "(.*)-DCMAKE_CUDA_ARCHITECTURES[^=]*=([0-9a-zA-Z;-]+)" s;
+          in
+          if m != null && builtins.any (a: a == "107") (builtins.split ";" (builtins.elemAt m 1)) then
+            "-DCMAKE_CUDA_ARCHITECTURES="
+            + builtins.concatStringsSep ";" (
+              builtins.filter (a: builtins.isString a && a != "107") (builtins.split ";" (builtins.elemAt m 1))
+            )
+          else
+            f
+        else
+          f
+      ) (old.cmakeFlags or [ ]);
+    });
+  };
 }
