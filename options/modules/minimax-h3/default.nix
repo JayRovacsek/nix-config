@@ -33,14 +33,24 @@
 #     the primary agreement governs, retrieve before download/use;
 #   * digest-retrieval SOP: REPORT.md §5.3 (operationally mirrored by the
 #     null-sentinel option surface + runtime three-state guard).
+#   * canonical identity (listen port, storage roots): recorded once at
+#     common/config.nix services.minimax-h3 and consumed as the option
+#     defaults below — no competing literals on the service path (inert
+#     builder-example fallbacks in ./wrapper.nix aside).
 {
   config,
   lib,
   pkgs,
+  self,
   ...
 }:
 let
   cfg = config.services.minimax-h3;
+
+  # Canonical identity record (shared inventory): port and storage roots are
+  # sourced from HERE, never retyped per host — host files supply only the
+  # per-host policy (enable, bind target, the external-bind acknowledgement).
+  inv = self.common.config.services.minimax-h3;
 
   # Artefact identities for the digest options. Their immutable metadata
   # (file names, source repositories, frozen byte count) lives in
@@ -139,7 +149,8 @@ in
 
     port = lib.mkOption {
       type = lib.types.port;
-      default = 1234;
+      default = inv.port;
+      defaultText = lib.literalExpression "self.common.config.services.minimax-h3.port";
       description = ''
         TCP port for the loopback API. Mandatory pre-flight before
         activation: verify no listener collision on the target host, e.g.
@@ -151,7 +162,8 @@ in
 
     modelsDir = lib.mkOption {
       type = lib.types.str;
-      default = "/srv/storage/models";
+      default = inv.modelsDir;
+      defaultText = lib.literalExpression "self.common.config.services.minimax-h3.modelsDir";
       description = ''
         Directory holding all four MiniMax-H3 artefacts (denoiser plus the
         three companions). Placed out of band, out of reach of the unit
@@ -163,7 +175,8 @@ in
 
     outputsDir = lib.mkOption {
       type = lib.types.str;
-      default = "/srv/storage/outputs/minimax-h3";
+      default = inv.outputsDir;
+      defaultText = lib.literalExpression "self.common.config.services.minimax-h3.outputsDir";
       description = ''
         Working and output directory for finished media. Created via
         systemd-tmpfiles and the ONLY location the hardened unit may write

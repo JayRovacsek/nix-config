@@ -86,6 +86,10 @@ in
   poliwag = extend-host-as-container unstable-x86-base "poliwag";
   porygon = extend-host-as-container unstable-x86-base "porygon";
   slowpoke = extend-host-as-container unstable-x86-base "slowpoke";
+  # MiniMax-H3 generator guest: mirrors the goldeen/weezing CUDA pkgset for
+  # fleet parity; the H3 engine itself is the Vulkan build, accelerated on
+  # NVIDIA via the device nodes and /run/opengl-driver the inventory binds.
+  smeargle = extend-host-as-container unstable-x86-cuda-base "smeargle";
   staryu = extend-host-as-container unstable-x86-base "staryu";
   tentacruel = extend-host-as-container unstable-x86-base "tentacruel";
 

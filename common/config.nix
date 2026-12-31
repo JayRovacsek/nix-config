@@ -880,6 +880,161 @@ _: {
       shares = [ ];
       vlan = "download";
     };
+    smeargle = {
+      backend = "container";
+      container = {
+        # NVENC/CUDA passthrough mirrors goldeen/weezing: DeviceAllow opens
+        # the container's cgroup gate; nspawn's private /dev exposes just API
+        # nodes, so each device is also bind-mounted via bindMounts below.
+        allowedDevices = [
+          {
+            modifier = "rwm";
+            node = "/dev/dri/card0";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/dri/renderD128";
+          }
+          {
+            modifier = "rwm";
+            node = "/dev/nvidia0";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidiactl";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-uvm-tools";
+          }
+          {
+            modifier = "rw";
+            node = "/dev/nvidia-modeset";
+          }
+        ];
+        bindMounts = {
+          dri = {
+            hostPath = "/dev/dri";
+            isReadOnly = false;
+            mountPoint = "/dev/dri";
+          };
+          nvidia0 = {
+            hostPath = "/dev/nvidia0";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia0";
+          };
+          "nvidia-uvm" = {
+            hostPath = "/dev/nvidia-uvm";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm";
+          };
+          "nvidia-uvm-tools" = {
+            hostPath = "/dev/nvidia-uvm-tools";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-uvm-tools";
+          };
+          nvidiactl = {
+            hostPath = "/dev/nvidiactl";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidiactl";
+          };
+          "nvidia-modeset" = {
+            hostPath = "/dev/nvidia-modeset";
+            isReadOnly = false;
+            mountPoint = "/dev/nvidia-modeset";
+          };
+          "opengl-driver" = {
+            hostPath = "/run/opengl-driver";
+            isReadOnly = true;
+            mountPoint = "/run/opengl-driver";
+          };
+        };
+        # Conservative bring-up ceilings (owner decision): generous for H3
+        # weight staging; revisit from MEASURED telemetry, never guesswork
+        # (mirrors the module's memoryCeilingMiB advisories-off stance).
+        cpuQuota = "600%";
+        memoryMax = "16G";
+      };
+      hostname = "smeargle";
+      ips = [
+        {
+          address = "192.168.50.4";
+          fqdn = "smeargle.local";
+        }
+      ];
+      macAddress = "02:42:c0:a8:32:04";
+      # Canonical MiniMax-H3 storage roots on dragonite's tank "storage"
+      # dataset (recorded once at services.minimax-h3 — the guest mountPoints
+      # deliberately mirror those paths so host and guest views cannot
+      # drift). Models are read-only to the guest (sd-server stream-reads
+      # them); outputs are the ONLY writable surface (the hardened unit's
+      # ReadWritePaths).
+      shares = [
+        {
+          hostPath = "/srv/storage/models";
+          isReadOnly = true;
+          mountPoint = "/srv/storage/models";
+          name = "models";
+        }
+        {
+          hostPath = "/srv/storage/outputs/minimax-h3";
+          isReadOnly = false;
+          mountPoint = "/srv/storage/outputs/minimax-h3";
+          name = "outputs-minimax-h3";
+        }
+      ];
+      vlan = "media";
+    };
+    # Resident Wazuh bundle (modules/wazuh-server over the pinned wazuh-nixos
+    # input): manager + API + indexer + dashboard as a single guest — and the
+    # fleet's FIRST microvm-backend guest (every fleet entry above it declares
+    # backend = "container"; the rest describe standalone hardware/services
+    # and join no fleet). Storage is PASS-THROUGH: the whole /srv/logs tree
+    # rides in writable (the same host root mr-mime's log-data share uses),
+    # while the bundle's TWO persistent surfaces are pinned onto SIBLING
+    # SUBDIRECTORIES of it (services.wazuh.eventStorageDir and
+    # services.wazuh.ossecStateDir, bound over the upstream modules'
+    # /var/lib/wazuh-indexer and /var/ossec state paths respectively; both
+    # created host-side with uid-passthrough-safe modes by dragonite's
+    # tmpfiles seam) — alert history AND manager state (enrolment keys,
+    # queues, backups) survive reboots on dragonite's disk. Only the package-
+    # derived surfaces reset each boot (regenerated ossec.conf/api.yaml, the
+    # credentials keystore, store-linked framework trees). Everything else in
+    # the guest root is ephemeral tmpfs (adapter decision D5). Sizing:
+    # memoryMb is a starting hint for the heaviest single-guest payload in
+    # the fleet — revisit from MEASURED RSS telemetry at the first checkpoint
+    # (balloon lever: modules/microvm-host defaultMem/memOverrides notes),
+    # never guesswork.
+    snorlax = {
+      backend = "microvm";
+      hostname = "snorlax";
+      ips = [
+        {
+          address = "192.168.18.3";
+          fqdn = "snorlax.local";
+        }
+      ];
+      # Sizing-only declaration, no container limits at bring-up (weezing/
+      # smeargle precedent: revisit from MEASURED telemetry, never guesswork).
+      # With memoryMax absent, the adapter's cap-vs-size reconciliation skips
+      # this guest — sizing lives at the memoryMb seam (qemu allocates it;
+      # there is no cgroup cap to collide with).
+      memoryMb = 4096;
+      macAddress = "02:42:c0:a8:12:03";
+      shares = [
+        {
+          hostPath = "/srv/logs";
+          isReadOnly = false;
+          mountPoint = "/srv/logs";
+          name = "log-data";
+        }
+      ];
+      vlan = "log";
+    };
     staryu = {
       backend = "container";
       container = {
@@ -1416,6 +1571,29 @@ _: {
       ipv4 = "192.168.17.2";
       java-port = 25565;
       subdomain = "minecraft";
+    };
+    # Resident MiniMax-H3 Ref2VA generator (modules/minimax-h3) running as the
+    # smeargle container guest on dragonite's media VLAN. IDENTITY record
+    # only: port and storage roots are consumed as option defaults in
+    # options/modules/minimax-h3 (tdarr precedent); authelia/protocol/
+    # subdomain ride along for registry symmetry (no consumer yet).
+    # Per-host POLICY — enable, the non-loopback bind + allowExternalBindAck
+    # interlock — stays with the consuming host: a loopback-only install
+    # keeps the module default, while smeargle publishes on the LAN. The API
+    # carries NO authentication; reachability beyond the media VLAN is a
+    # pfsense inter-VLAN policy decision, never a module concern. Fleet DNS
+    # (smeargle.local) rides on hosts.smeargle.ips automatically via blocky;
+    # known_hosts coverage begins only if/when the guest declares a
+    # publicHostKey (none at bring-up — its ephemeral host key rotates each
+    # boot, matching most guests).
+    minimax-h3 = {
+      authelia = false;
+      ipv4 = "192.168.50.4"; # equals smeargle container ips.address
+      modelsDir = "/srv/storage/models";
+      outputsDir = "/srv/storage/outputs/minimax-h3";
+      port = 1234;
+      protocol = "http";
+      subdomain = "minimax-h3";
     };
     nextcloud = {
       anubisGate = true;
