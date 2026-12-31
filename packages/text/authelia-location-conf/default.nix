@@ -35,13 +35,6 @@ writeTextFile {
         proxy_set_header Content-Length "";
         proxy_set_header Connection "";
 
-        # Restore the parent-scope forwarding headers that nginx would drop in
-        # this nested scope (gixy proxy_set_header_redefinition): the
-        # subrequest to Authelia additionally carries client provenance.
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-Server $hostname;
-
         ## Basic Proxy Configuration
         proxy_pass_request_body off;
         proxy_next_upstream error timeout invalid_header http_500 http_502 http_503; # Timeout if the real server is dead
