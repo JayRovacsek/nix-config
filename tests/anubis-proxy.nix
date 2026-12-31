@@ -21,7 +21,15 @@ pkgs.testers.runNixOSTest {
         default = {
           enable = true;
           settings = {
+            # Explicit TCP binds and bind networks: the current nixpkgs pin
+            # defaults the *_NETWORK families to unix sockets, which would
+            # classify the short-form addresses below as socket paths and
+            # trip the module's runtime-directory-prefix assertion. Pinning
+            # both keeps the test green across pin changes.
             BIND = lib.mkForce ":4444";
+            BIND_NETWORK = lib.mkForce "tcp";
+            METRICS_BIND = lib.mkForce ":4445";
+            METRICS_BIND_NETWORK = lib.mkForce "tcp";
             TARGET = lib.mkForce "http://127.0.0.1:9000";
           };
         };

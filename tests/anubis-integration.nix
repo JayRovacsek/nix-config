@@ -32,12 +32,18 @@ pkgs.testers.runNixOSTest {
         _module.args.self = self;
 
         # Hermetic instance map (mkForce replaces the inventory-generated
-        # fleet) pointed at the backend node.
+        # fleet) pointed at the backend node. Bind networks are pinned to tcp
+        # explicitly: the current nixpkgs pin defaults them to unix sockets,
+        # which would classify ":4444" as a socket path and trip the
+        # module's runtime-directory-prefix assertion.
         services.anubis.instances = lib.mkForce {
           default = {
             enable = true;
             settings = {
               BIND = lib.mkForce ":4444";
+              BIND_NETWORK = lib.mkForce "tcp";
+              METRICS_BIND = lib.mkForce ":4445";
+              METRICS_BIND_NETWORK = lib.mkForce "tcp";
               TARGET = lib.mkForce "http://backend:3000";
             };
           };

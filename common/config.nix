@@ -1167,15 +1167,22 @@ _: {
   ];
 
   services = {
-    # Anti-bot gateway fleet identity (natu container). Bind network families
-    # and the listener address live here; per-service listen ports are
-    # allocated inside each gated service's anubisGate object below as
-    # contiguous (service, metrics) pairs starting at 4450, so every instance
-    # identity is explicit and stable as the roster evolves.
+    # Anti-bot gateway identity (natu container). Single-instance topology
+    # (owner ruling, December 2026): one Anubis challenges every gated
+    # service, then hairpins passed traffic to nidorina's internal dispatcher
+    # (services.nginx.ipv4) for the authelia-scoped final hop — web ->
+    # anubis -> authelia -> endpoint. The retired per-service anubisGate
+    # { port, metricsPort } allocations are gone; opt-in is now the boolean
+    # anubisGate = true on each gated service, and the canonical listener
+    # ports live here (4450/4451 reclaim the first pair of the old ledger;
+    # the dispatcher port was swept for collisions across the inventory).
     anubis = {
       bind-network = "tcp";
+      dispatcherPort = 9081;
       ipv4 = "192.168.5.8";
       metrics-bind-network = "tcp";
+      metricsPort = 4451;
+      port = 4450;
       protocol = "http";
     };
     authelia = rec {
@@ -1187,10 +1194,7 @@ _: {
       subdomain = "authelia";
     };
     bazarr = {
-      anubisGate = {
-        metricsPort = 4451;
-        port = 4450;
-      };
+      anubisGate = true;
       authelia = true;
       ipv4 = "192.168.4.139";
       port = 6767;
@@ -1246,10 +1250,7 @@ _: {
       subdomain = "code";
     };
     deluge = {
-      anubisGate = {
-        metricsPort = 4453;
-        port = 4452;
-      };
+      anubisGate = true;
       authelia = true;
       ipv4 = "192.168.4.130";
       port = 8112;
@@ -1282,10 +1283,7 @@ _: {
       subdomain = "flaresolverr";
     };
     grafana = {
-      anubisGate = {
-        metricsPort = 4455;
-        port = 4454;
-      };
+      anubisGate = true;
       authelia = true;
       ipv4 = "192.168.18.2";
       port = 3002;
@@ -1350,10 +1348,7 @@ _: {
       port = 11436;
     };
     lidarr = {
-      anubisGate = {
-        metricsPort = 4457;
-        port = 4456;
-      };
+      anubisGate = true;
       authelia = true;
       ipv4 = "192.168.4.133";
       port = 8686;
@@ -1424,6 +1419,7 @@ _: {
       subdomain = "minecraft";
     };
     nextcloud = {
+      anubisGate = true;
       authelia = false;
       hostName = "nextcloud.rovacsek.com";
       ipv4 = "192.168.10.3";
@@ -1488,10 +1484,7 @@ _: {
       write-api = "api/v1/write";
     };
     prowlarr = {
-      anubisGate = {
-        metricsPort = 4459;
-        port = 4458;
-      };
+      anubisGate = true;
       authelia = true;
       ipv4 = "192.168.4.137";
       port = 9696;
@@ -1499,10 +1492,7 @@ _: {
       subdomain = "prowlarr";
     };
     radarr = {
-      anubisGate = {
-        metricsPort = 4461;
-        port = 4460;
-      };
+      anubisGate = true;
       authelia = true;
       ipv4 = "192.168.4.132";
       port = 7878;
@@ -1518,10 +1508,7 @@ _: {
       };
     };
     seerr = {
-      anubisGate = {
-        metricsPort = 4463;
-        port = 4462;
-      };
+      anubisGate = true;
       authelia = false;
       ipv4 = "192.168.1.220";
       port = 5055;
@@ -1529,10 +1516,7 @@ _: {
       subdomain = "jellyseerr";
     };
     sonarr = {
-      anubisGate = {
-        metricsPort = 4465;
-        port = 4464;
-      };
+      anubisGate = true;
       authelia = true;
       ipv4 = "192.168.4.131";
       port = 9999;

@@ -1,24 +1,26 @@
-# Anubis anti-bot gateway fleet — natu.
+# Anubis anti-bot gateway — natu, single instance.
 #
-# Provenance: resurrects and generalises the module removed in 6c6435d1
-# ("remove hydra jobs, spec generation, and orphaned hydra/anubis modules").
-# The original instantiation was hardcoded against a single service (hydra)
-# reading common.config.services.{anubis,hydra}; this version is driven
-# entirely by the central inventory so any service opting in with
-# `anubisGate = { port = N; metricsPort = M; }` gains its own challenging
-# proxy instance on natu automatically.
+# Topology (owner ruling, December 2026): web -> anubis -> authelia -> endpoint.
+# An earlier iteration ran one instance per gated service with each instance's
+# TARGET aimed straight at the app, which forced nidorina to perform the
+# authelia auth_request BEFORE the proof-of-work hop (web -> authelia ->
+# anubis -> endpoint). Collapsing the fleet to a single instance whose TARGET
+# is nidorina's internal dispatcher listener inverts that order: Anubis
+# challenges first, then the dispatcher re-applies whatever authelia scope
+# the inventory declares per virtual host and performs the final proxy hop.
+# Anubis itself never learns about Authelia.
 #
-# Topology (per upstream docs, docs/admin/installation.mdx): one Anubis
-# instance per protected service, sitting between the reverse proxy
-# (nidorina) and the target. Anubis averages well under 32 MB RSS, so the
-# per-service cluster comfortably fits natu's 1 GB / 100% container cap.
+# The per-service anubisGate.{port,metricsPort} allocations are retired with
+# this change; opt-in is now the boolean `anubisGate = true`, and the
+# canonical bind/metrics/dispatcher ports live on the services.anubis
+# inventory record.
 #
-# Exposure: instances bind strictly to services.anubis.ipv4 (the natu
-# container address on the r-proxy fabric), and the firewall below admits
-# only the allocated instance/metrics port pairs. The r-proxy address is
-# RFC1918 and unannounced at the edge, so admission here is not
-# world-opening; layer CIDR-scoped rich rules should the fabric ever gain
-# a routed external path to VLAN 5.
+# Exposure: the single instance binds strictly to services.anubis.ipv4 (the
+# natu container address on the r-proxy fabric), and the firewall below
+# admits only the instance/metrics port pair. The r-proxy address is RFC1918
+# and unannounced at the edge, so admission here is not world-opening; layer
+# CIDR-scoped rich rules should the fabric ever gain a routed external path
+# to VLAN 5.
 {
   lib,
   self,
@@ -27,96 +29,67 @@
 let
   cfg = self.common.config.services;
   anubisCfg = cfg.anubis;
+  nginxCfg = cfg.nginx;
 
   gatedServiceNames = lib.sort (a: b: a < b) (
-    lib.attrNames (
-      lib.filterAttrs (
-        _: v:
-        let
-          g = v.anubisGate or { };
-        in
-        lib.isAttrs g && g ? port && g ? metricsPort
-      ) cfg
-    )
-  );
-
-  instances = lib.listToAttrs (
-    map (
-      serviceName:
-      let
-        gate = cfg.${serviceName}.anubisGate;
-        target = cfg.${serviceName};
-      in
-      {
-        name = serviceName;
-        value = {
-          enable = true;
-          settings = {
-            BIND = "${anubisCfg.ipv4}:${builtins.toString gate.port}";
-            BIND_NETWORK = anubisCfg.bind-network;
-            METRICS_BIND = "${anubisCfg.ipv4}:${builtins.toString gate.metricsPort}";
-            METRICS_BIND_NETWORK = anubisCfg.metrics-bind-network;
-            TARGET = "${target.protocol}://${target.ipv4}:${builtins.toString target.port}";
-          };
-          policy = {
-            useDefaultBotRules = true;
-            settings = {
-              logging = {
-                format = "text";
-                level = "info";
-              };
-            };
-          };
-        };
-      }
-    ) gatedServiceNames
-  );
-
-  allocatedPorts = lib.flatten (
-    map (
-      serviceName:
-      let
-        gate = cfg.${serviceName}.anubisGate;
-      in
-      [
-        gate.port
-        gate.metricsPort
-      ]
-    ) gatedServiceNames
+    lib.attrNames (lib.filterAttrs (_: v: v.anubisGate or false) cfg)
   );
 in
 {
-  # Loudness guarantee mirroring dragonite's guest-contract assertions: two
-  # gated services sharing a port would silently collide on natu, so fail
-  # evaluation rather than deploy a broken instance map.
+  # Loudness guarantees in the house style: fail evaluation rather than
+  # deploy a silently broken gateway.
   assertions = [
     {
-      assertion = (lib.length allocatedPorts) == (lib.length (lib.unique allocatedPorts));
-      message = "anubis: duplicate port allocation across gated services — check services.*.anubisGate.{port,metricsPort} in common/config.nix (collision detected over: ${
-        builtins.toJSON (
-          lib.genList (i: toString (lib.elemAt allocatedPorts i)) (lib.length allocatedPorts)
-        )
-      }).";
+      assertion = builtins.length gatedServiceNames > 0;
+      message = "anubis: no services opted in via `anubisGate = true` — check common/config.nix (the single-instance topology would protect nothing).";
     }
     {
-      # Loudness guard for partial opt-ins: the instance factory silently
-      # skips gates lacking either field, so a typo'd anubisGate would leave
-      # a service quietly ungated. Fail evaluation instead.
-      assertion = lib.all (
-        name:
-        let
-          g = cfg.${name}.anubisGate;
-        in
-        g == { } || (lib.isAttrs g && g ? port && g ? metricsPort)
-      ) (lib.attrNames (lib.filterAttrs (_: v: (v.anubisGate or { }) != { }) cfg));
-      message = "anubis: malformed anubisGate opt-in detected — every gate object must declare BOTH `port` and `metricsPort` (partial declarations would be silently skipped by the instance factory). Audit services.*.anubisGate in common/config.nix.";
+      assertion =
+        (anubisCfg ? port)
+        && (anubisCfg ? metricsPort)
+        && (anubisCfg ? dispatcherPort)
+        && (anubisCfg.port != anubisCfg.metricsPort);
+      message = "anubis: services.anubis must declare distinct `port`, `metricsPort` and `dispatcherPort` fields in common/config.nix.";
+    }
+    {
+      assertion = nginxCfg ? ipv4;
+      message = "anubis: the post-challenge dispatcher target derives from services.nginx.ipv4 (nidorina's r-proxy fabric address); that inventory record is missing or lacks `ipv4`.";
+    }
+    {
+      # The retired per-service object shape must not sneak back in.
+      assertion = lib.all (name: lib.isBool cfg.${name}.anubisGate) (
+        lib.attrNames (lib.filterAttrs (_: v: (v.anubisGate or null) != null) cfg)
+      );
+      message = "anubis: anubisGate opt-ins must be the boolean `true` — the retired { port, metricsPort } object shape was superseded by the single-instance topology (December 2026).";
     }
   ];
 
-  # Admit only the allocated instance and metrics ports on natu — the very
-  # same allocation feeding the instance map, so divergence is structurally
-  # impossible.
-  networking.firewall.allowedTCPPorts = allocatedPorts;
+  # Admit only the canonical instance and metrics ports on natu.
+  networking.firewall.allowedTCPPorts = [
+    anubisCfg.port
+    anubisCfg.metricsPort
+  ];
 
-  services.anubis.instances = instances;
+  services.anubis.instances.edge = {
+    enable = true;
+    settings = {
+      BIND = "${anubisCfg.ipv4}:${builtins.toString anubisCfg.port}";
+      BIND_NETWORK = anubisCfg.bind-network;
+      METRICS_BIND = "${anubisCfg.ipv4}:${builtins.toString anubisCfg.metricsPort}";
+      METRICS_BIND_NETWORK = anubisCfg.metrics-bind-network;
+      # Post-challenge hairpin: everything clearing the proof-of-work is
+      # handed to nidorina's internal dispatcher (see hosts/nidorina/nginx.nix),
+      # which applies the per-host authelia scope and proxies to the real app.
+      TARGET = "${anubisCfg.protocol}://${nginxCfg.ipv4}:${builtins.toString anubisCfg.dispatcherPort}";
+    };
+    policy = {
+      useDefaultBotRules = true;
+      settings = {
+        logging = {
+          format = "text";
+          level = "info";
+        };
+      };
+    };
+  };
 }
