@@ -21,6 +21,20 @@
 # and unannounced at the edge, so admission here is not world-opening; layer
 # CIDR-scoped rich rules should the fabric ever gain a routed external path
 # to VLAN 5.
+#
+# Hardening pass (owner-approved balanced package, December 2026): the
+# stock policy already DENIES the known AI-agent census (ai-catchall),
+# headless browsers and UA-less clients, but plain scripted HTTP clients
+# (curl, wget, python-requests, httpx, aiohttp, Go-http-client,
+# node-fetch, libwww-perl) match no rule, weigh zero and walk through
+# unchallenged — see the community critique archived at
+# hackerdude.tech/vault/Anubis/ and lore.kernel.org's "creepy-crawlies"
+# measurements, which put the scraper-breaking PoW floor at difficulty 6.
+# Countermeasures below: a scripted-client challenge rule, an escalated
+# threshold ladder topping out at the memory-hard "slow" algorithm, 72h
+# (was 168h) zone-wide cookies — viable only because the topology collapsed
+# to one instance — and robots.txt signalling. Java/OkHttp UAs are
+# deliberately NOT swept in: Android/Nextcloud mobile clients ride them.
 {
   lib,
   self,
@@ -75,8 +89,19 @@ in
     settings = {
       BIND = "${anubisCfg.ipv4}:${builtins.toString anubisCfg.port}";
       BIND_NETWORK = anubisCfg.bind-network;
+      # One proof-of-work per browser zone instead of per host: every gated
+      # service shares rovacsek.com (hardcoded fleet-wide, cf. the authelia
+      # and nidorina modules). The JWT's X-Real-IP binding keeps stolen
+      # cookies inert off-client-IP.
+      COOKIE_DOMAIN = "rovacsek.com";
+      # Was the 168h upstream default; caps the solve-once-feast-forever
+      # window the community analysis flags as Anubis's core economic weakness.
+      COOKIE_EXPIRATION_TIME = "72h";
       METRICS_BIND = "${anubisCfg.ipv4}:${builtins.toString anubisCfg.metricsPort}";
       METRICS_BIND_NETWORK = anubisCfg.metrics-bind-network;
+      # Serve a robots.txt denying common AI bots by name and everything
+      # else by wildcard — appropriate signalling for private infrastructure.
+      SERVE_ROBOTS_TXT = true;
       # Post-challenge hairpin: everything clearing the proof-of-work is
       # handed to nidorina's internal dispatcher (see hosts/nidorina/nginx.nix),
       # which applies the per-host authelia scope and proxies to the real app.
@@ -84,11 +109,117 @@ in
     };
     policy = {
       useDefaultBotRules = true;
+      # Scripted HTTP clients that cannot solve a proof-of-work challenge at
+      # all. Narrow, high-confidence tokens only (owner ruling: Java/OkHttp
+      # stay untouched to protect mobile app clients); appended after the
+      # default rules, so already-DENYed agents never reach this.
+      #
+      # Live-traffic audit (15 d of nginx access logs, 2026-12-31) shows the
+      # scripted-UA population is dominated by OWN automation reaching the
+      # public vhosts via hairpin (Seerr->Jellyfin, Bazarr, the *arr family,
+      # exporters and deploy curls all originate from RFC1918/CGNAT fabric
+      # addresses). Hence the paired internal-exemption rule ordered FIRST:
+      # same UA tokens, but source-restricted to private ranges, so owned
+      # scripts keep walking while identical UAs from foreign sources meet
+      # the challenge. Confirmed foreign loud hitters (python-requests from
+      # 136.176.238.157 and 103.136.147.206, curl/recon from
+      # 103.136.147.171 — owner: "none are likely mine") deliberately fall
+      # through to the CHALLENGE rule rather than a DENY, since UA+scope
+      # evidence is weaker than the owner-ruling bar for hard blocks.
+      extraBots = [
+        {
+          name = "internal-scripts-exempt";
+          user_agent_regex = "(?i:curl|wget|python-requests|python-urllib|httpx|aiohttp|Go-http-client|node-fetch|libwww-perl)";
+          remote_addresses = [
+            "10.0.0.0/8"
+            "172.16.0.0/12"
+            "192.168.0.0/16"
+            "100.64.0.0/10"
+            "::1/128"
+            "fc00::/7"
+            "fe80::/10"
+          ];
+          action = "ALLOW";
+        }
+        {
+          name = "scripted-http-clients";
+          user_agent_regex = "(?i:curl|wget|python-requests|python-urllib|httpx|aiohttp|Go-http-client|node-fetch|libwww-perl)";
+          action = "CHALLENGE";
+          challenge = {
+            algorithm = "fast";
+            difficulty = 6;
+          };
+        }
+      ];
       settings = {
         logging = {
           format = "text";
           level = "info";
         };
+        # Full ladder restated: assigning thresholds REPLACES the shipped
+        # list (same semantics as the nginx checkConfig skips). Escalations
+        # per the hardening note above; tiers 1-2 kept verbatim so genuine
+        # browsers stay frictionless.
+        thresholds = [
+          {
+            name = "minimal-suspicion";
+            expression = "weight <= 0";
+            action = "ALLOW";
+          }
+          {
+            name = "mild-suspicion";
+            expression = {
+              all = [
+                "weight > 0"
+                "weight < 10"
+              ];
+            };
+            action = "CHALLENGE";
+            challenge = {
+              algorithm = "metarefresh";
+              difficulty = 1;
+            };
+          }
+          {
+            name = "moderate-suspicion";
+            expression = {
+              all = [
+                "weight >= 10"
+                "weight < 20"
+              ];
+            };
+            action = "CHALLENGE";
+            challenge = {
+              algorithm = "fast";
+              difficulty = 4; # was 2
+            };
+          }
+          {
+            name = "mild-proof-of-work";
+            expression = {
+              all = [
+                "weight >= 20"
+                "weight < 30"
+              ];
+            };
+            action = "CHALLENGE";
+            challenge = {
+              algorithm = "fast";
+              difficulty = 6; # was 4; measured scraper-breaking floor
+            };
+          }
+          {
+            name = "extreme-suspicion";
+            expression = "weight >= 30";
+            action = "CHALLENGE";
+            challenge = {
+              # Memory-hard puzzle: the GPU-trivial fast PoW no longer
+              # suffices at the top of the ladder (was fast d6).
+              algorithm = "slow";
+              difficulty = 6;
+            };
+          }
+        ];
       };
     };
   };
