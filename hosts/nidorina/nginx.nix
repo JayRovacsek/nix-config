@@ -56,16 +56,30 @@ let
   # than defaults. Shared between nextcloud's public carve-outs (direct-to-app
   # clients that never reach Anubis) and its dispatcher leg. The forwarding
   # headers intentionally absent: the module's recommended include owns them.
+  #
+  # Large-media tuning (January 2027 audit): multi-gigabyte InstantUpload
+  # videos over mobile uplinks occupy the connection for minutes (observed
+  # p90 ~291 s, max ~532 s on 201s; the 408/400/499 failure storm snapped
+  # transfers against nginx's 60 s default timers). Stream the request body
+  # instead of spooling it to disk on this hop, give the transfer room to
+  # breathe, and match the app's maxUploadSize (20G) so front-door and
+  # backend caps agree.
   nextcloud-app-extra = ''
     index index.php index.html /index.php$request_uri;
 
     proxy_buffering off;
+    proxy_request_buffering off;
+    client_body_timeout 600s;
+    proxy_connect_timeout 75s;
+    proxy_send_timeout 600s;
+    proxy_read_timeout 600s;
+    send_timeout 600s;
     proxy_hide_header Referrer-Policy;
     proxy_hide_header X-Content-Type-Options;
     proxy_hide_header X-Frame-Options;
     proxy_hide_header X-XSS-Protection;
 
-    client_max_body_size 10G;
+    client_max_body_size 20G;
     fastcgi_buffers 64 4K;
     fastcgi_hide_header X-Powered-By;
     gzip on;
@@ -397,7 +411,7 @@ let
           "/" = {
             extraConfig = ''
               proxy_buffering off;
-              client_max_body_size 10G;
+              client_max_body_size 20G;
             '';
             proxyPass = anubis-target;
           };
