@@ -82,6 +82,18 @@ in
 
       configureRedis = true;
 
+      # The previewgenerator app in extraApps below is inert on its own: the
+      # NuschtOS module gates all of its companion machinery — the 10-minute
+      # `preview:pre-generate` timer, the boot-time size-setup oneshot and
+      # the ffmpeg PATH injection into the php-fpm pool — behind
+      # configurePreviewSettings, which defaults to imaginary.enable (off
+      # here). Without it, thumbnails rode solely on Nextcloud core's lazy
+      # generation queue, which stalled around 2026-12-18/20: every newer
+      # upload persisted but stayed thumbnail-less (chronic core/preview 404s,
+      # Memories spinning forever on jobs that never ran, phone clients
+      # reporting files "not uploaded"). Enable the full pipeline.
+      configurePreviewSettings = true;
+
       config.dbtype = "mysql";
 
       database.createLocally = true;
@@ -105,6 +117,15 @@ in
       https = true;
 
       maxUploadSize = "20G";
+
+      # The nixpkgs default (120 s) caps how long the guest nginx will wait
+      # on php-fpm for a response. Multi-gigabyte InstantUpload videos
+      # (January 2027 audit: WAN transfers occupying connections up to
+      # ~532 s, with a 408/400/499 failure storm on VID_* PUTs) can spend
+      # minutes in the post-spool move/DB-write phase; align with the
+      # front-door timers in nidorina's nextcloud-app-extra so neither hop
+      # snaps a transfer the other still considers healthy.
+      fastcgiTimeout = 600;
 
       nginx.enableFastcgiRequestBuffering = true;
 
