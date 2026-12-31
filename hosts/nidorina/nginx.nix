@@ -413,6 +413,19 @@ let
             extraConfig = nextcloud-app-extra;
             proxyPass = app-proxy-pass;
           };
+          # Native-client control plane (December 2026 follow-up): the
+          # Android/desktop clients negotiate over OCS, keepalive (204) and
+          # thumb endpoints that sit OUTSIDE the DAV carve-outs above. The
+          # natu anubis journal (48 h audit, 2026-12-31) showed weight-10
+          # challenges issued for exactly those paths to Nextcloud-android
+          # and mirall user agents — unsolvable by any native client, so
+          # auto-upload died before DAV transfer even began. These endpoints
+          # carry Nextcloud's own session/auth, so they join the carve-out
+          # doctrine stated above: no proof-of-work cost.
+          "~ ^(/nextcloud)?/(ocs/|index.php/(204|avatar/|core/preview))" = {
+            extraConfig = nextcloud-app-extra;
+            proxyPass = app-proxy-pass;
+          };
         };
     };
   };
