@@ -13,6 +13,7 @@ let
   inherit (self.lib.host)
     extend-host
     extend-host-as-container
+    extend-host-as-microvm
     make-minimal-host
     ;
 
@@ -92,6 +93,11 @@ in
   smeargle = extend-host-as-container unstable-x86-cuda-base "smeargle";
   staryu = extend-host-as-container unstable-x86-base "staryu";
   tentacruel = extend-host-as-container unstable-x86-base "tentacruel";
+
+  # MicroVM guests (qemu backend on dragonite; the RUNNING guest is the
+  # microvm-host adapter's nested evaluation — this registration gives the
+  # guest first-class-host status: topology node, standalone eval, build-vm)
+  snorlax = extend-host-as-microvm unstable-x86-base "snorlax";
 
   ## WSL Configuration
   zubat = extend-host unstable-x86-base "zubat";

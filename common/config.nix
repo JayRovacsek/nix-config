@@ -1776,5 +1776,32 @@ _: {
         };
       };
     };
+    # Wazuh bundle identity (modules/wazuh-server guest on hosts.snorlax;
+    # ipv4 equals snorlax's ips.address — the canonical guest address). The
+    # upstream wazuh-nixos modules carry these defaults themselves; this
+    # record pins them ONCE site-wide so the server listeners, the indexer/
+    # dashboard wiring and every future adopting agent cannot drift.
+    # eventStorageDir / ossecStateDir: canonical SUBDIRECTORIES of the shared
+    # /srv/logs root where the bundle parks its two persistent surfaces —
+    # indexer alert history and the manager's /var/ossec state tree (see
+    # modules/wazuh-server's persistence binds; the guest root itself is
+    # ephemeral tmpfs). Siblings by owner decision, so no stray directory
+    # ever appears inside OpenSearch's path.data.
+    # authelia = false at bring-up: the dashboard speaks https natively and
+    # binds loopback-first; proxy/Authelia exposure is a deliberate
+    # follow-up (the record's keys ride along for registry symmetry).
+    wazuh = {
+      agentPort = 1514;
+      apiPort = 55000;
+      authelia = false;
+      enrollmentPort = 1515;
+      eventStorageDir = "/srv/logs/wazuh";
+      indexerPort = 9200;
+      ipv4 = "192.168.18.3";
+      ossecStateDir = "/srv/logs/wazuh-ossec";
+      port = 5601;
+      protocol = "https";
+      subdomain = "wazuh";
+    };
   };
 }
