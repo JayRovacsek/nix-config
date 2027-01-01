@@ -7,7 +7,7 @@ description: Use AFTER a deployment has been human-confirmed, to validate change
 # Post-Deploy Validation
 
 READ-ONLY, staged, contract-mediated, honest about blindness. Selectors/windows
-methodology belongs to `container-load-profiling`; cross-reference, do not restate.
+methodology belongs to `container-load-profiling`.
 
 ## Tool precedence (absolute)
 
@@ -37,18 +37,18 @@ methodology belongs to `container-load-profiling`; cross-reference, do not resta
 3. Generic invariants: no stale/flatlined series, up-probes green, no restart/error
    clustering.
 
-No telemetry at all ⇒ report "operational normalcy unverifiable". Never silently green.
+No telemetry ⇒ report "operational normalcy unverifiable". Never silently green.
 
 ## Staged checkpoints
 
-Persist progress in `docs/runbooks/<YYYY-MM-DD>-<change>-validate.md` so stages
-survive across sessions.
+Persist progress in `docs/runbooks/<YYYY-MM-DD>-<change>-validate.md` across
+sessions.
 
-| Stage           | Capacity axis                                                                                                                                                                                            | Operation axis                                                                                                                                                                                                                                  |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Smoke ≈15 min   | Guest reachable; no restart storm                                                                                                                                                                        | Config-derived probes answer; Loki error scan in window; declared liveness present; first-pass error-class diff vs baseline                                                                                                                     |
-| Resource ≈1 h   | RAM/CPU min/max/avg/current vs limits (working-set; rate() for CPU; quota÷period→cores); CFS throttling; restart clustering via `container_start_time_seconds`; live `container_spec_*` vs config parity | Error volume/patterns vs baseline; declared functional counters advancing (not stuck/cliffing); latency/queue trends per the service's declared list; contract-gap report                                                                       |
-| Sustained ≈24 h | Leak slope; steady posture; alert state; dashboard sanity                                                                                                                                                | Day-cycle rhythm sanity; daily error budget vs baseline week; slow drift (latency, log volume, cardinality); no interim regression. Rhythm/drift judgements are HEURISTIC, WATCH-ONLY (ceiling 🟡); only baselined quantified breaches escalate |
+| Stage           | Capacity axis                                                                                                                                                                                            | Operation axis                                                                                                                                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Smoke ≈15 min   | Guest reachable; no restart storm                                                                                                                                                                        | Config-derived probes answer; Loki error scan in window; declared liveness present; first-pass error-class diff vs baseline; error scans cover BOTH label spaces: guest-internal `{host="<guest>"}` and lifecycle `{host="<hypervisor>", systemd_unit="container@<guest>.service"}` |
+| Resource ≈1 h   | RAM/CPU min/max/avg/current vs limits (working-set; rate() for CPU; quota÷period→cores); CFS throttling; restart clustering via `container_start_time_seconds`; live `container_spec_*` vs config parity | Error volume/patterns vs baseline; declared functional counters advancing (not stuck/cliffing); latency/queue trends per the service's declared list; contract-gap report                                                                                                           |
+| Sustained ≈24 h | Leak slope; steady posture; alert state; dashboard sanity                                                                                                                                                | Day-cycle rhythm sanity; daily error budget vs baseline week; slow drift (latency, log volume, cardinality); no interim regression. Rhythm/drift judgements are HEURISTIC, WATCH-ONLY (ceiling 🟡); only baselined quantified breaches escalate                                     |
 
 Window→step discipline and PromQL selector pitfalls: delegated to
 `container-load-profiling`.
@@ -60,9 +60,9 @@ baseline, absent/stuck declared indicator, parity mismatch) · 🟡 watch (trend
 toward cap, unmatched error noise, lone restart outlier, mild drift) · ℹ️ note
 (contract gap, fallback used, unverifiable normalcy).
 
-Chat verdict first (EN-AU), then the runbook file: container-load-profiling table
-format (RAM-MB/CPU-cores/Limit/Peak%/Throttled) extended with operation-axis columns,
-plus a triage timeline for triage entries.
+Chat verdict first (EN-AU), then the runbook: container-load-profiling table
+format (RAM-MB/CPU-cores/Limit/Peak%/Throttled) with operation-axis columns,
+plus a triage timeline for "help me address issues" entries.
 
 ## Red flags
 
