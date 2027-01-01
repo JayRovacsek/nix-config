@@ -28,7 +28,7 @@ VISIBLY BLIND, never silently green.
    host metrics) are context or reduced-confidence grounds only — never alone
    certifying a specific service is alive; without attributable evidence, record it
    via the `confidence: reduced` directive.
-4. **Health declaration.** Beside each module declare the expected indicators feeding
+4. **Health declaration.** Beside each module declare expected indicators feeding
    the post-deploy validation operation axis. A comment block sitting immediately
    above the option/module stanza that defines a service associates with it; one
    structured comment per service, one indicator per line:
@@ -40,16 +40,17 @@ VISIBLY BLIND, never silently green.
      alarm lines appear when healthy), or present (stream receives lines)
    - probe: present only — the probe SUCCEEDS throughout the window; a failed probe
      is a validation finding, never a passing declaration.
-     Same block, non-indicator line: `# observability: confidence: reduced ("<reason>")`.
-     Example: `# observability: probe "nextcloud-status-php" | expected: present`.
-     Range thresholds live in alert rules, not this declaration.
+
+Same block, non-indicator line: `# observability: confidence: reduced ("<reason>")`.
+Example: `# observability: probe "nextcloud-status-php" | expected: present`.
+Range thresholds live in alert rules, not this declaration.
 
 ## Design-time questions (ask before writing a module)
 
 - What proves this is alive in Grafana?
 - Where do its logs land in Loki, under which labels?
 - Which limits/caps apply, and where are they declared?
-- Alloy/telemetry work required to satisfy the contract for THIS module rides this
+- Alloy/telemetry work needed for THIS module rides this
   pass — see Gap handling for what never rides it.
 
 ## Gap handling
@@ -58,8 +59,9 @@ Only work REQUIRED to satisfy the contract for the module being changed (includi
 any alloy update it needs) rides the current pass. Pre-existing observability debt
 discovered while changing an unrelated module is NOT that work: report it as a gap —
 "contract gap — validation blindness" in the validate runbook (NOT a pass) — and
-OFFER the retro-fit flow, a small separately scoped lifecycle run. Retro-fit debt
-is NEVER bundled into an unrelated change.
+OFFER the retro-fit flow, a small separately scoped lifecycle run (instrument →
+eval → build → deploy brief → validate it lights up). Retro-fit debt is NEVER
+bundled into an unrelated change.
 
 ## Red flags — stop and rethink
 
