@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "AI inference analytics for the halogen-flash-server service on missingno (Qwen4-35B-A3B on Strix Halo). Everything here is derived at query time from the systemd journal: serve_api logs one completion-summary line per finished request (`serve_api: mtp <tok> tok in <s>s = <t/s> t/s | <rounds> rounds, commit <c>/round | prompt <n> (<cached> cached, <p>%) ...`), alongside slot-contention notices, prompt-cache/KV-pool churn lines and uvicorn HTTP access lines. The journal reaches Loki via the alloy systemd-journal job (job=\"systemd-journal\", host label), so this board reads exclusively from the Loki datasource. Parsing caveats: (1) all regexes avoid backslash escapes because Loki string literals reject them (house rule, see nginx.json) — character classes like [|] [(] [)] [.] stand in; (2) no request or session identifier is logged and every client arrives over loopback with an ephemeral port, so exact stream/session concurrency is NOT derivable — the concurrency panel is a Little's-law estimate (arrival rate x mean generation time) and understates instantaneous concurrency during ramps; (3) completion summaries are emitted when a request FINISHES, so burst activity appears at its end; (4) cold prompts log `(N new)` instead of `(M cached, P%)` and contribute prompt tokens with zero cache credit, making the hit-share stat a conservative floor; (5) engine restarts show up as `pinning weights` startup banners — roughly one per fortnight at time of writing.",
+  "description": "AI inference analytics for the halogen-flash-server service on missingno (Qwen4-35B-A3B on Strix Halo). Everything here is derived at query time from the systemd journal: serve_api logs one completion-summary line per finished request (`serve_api: <spec-tag> <tok> tok in <s>s = <t/s> t/s | <rounds> rounds, commit <c>/round | prompt <n> [<cached-cache-clause>], prefill ...`), alongside slot-contention notices, prompt-cache/KV-pool churn lines and uvicorn HTTP access lines. The journal reaches Loki via the alloy systemd-journal job (job=\"systemd-journal\", host label), so this board reads exclusively from the Loki datasource. Parsing caveats: (1) all regexes avoid backslash escapes because Loki string literals reject them (house rule, see nginx.json) — character classes like [|] [(] [)] [.] stand in; (2) no request or session identifier is logged and every client arrives over loopback with an ephemeral port, so exact stream/session concurrency is NOT derivable — the concurrency panel is a Little's-law estimate (arrival rate x mean generation time) and understates instantaneous concurrency during ramps; (3) completion summaries are emitted when a request FINISHES, so burst activity appears at its end; (4) cold prompts omit the `(M cached, P%)` clause entirely and carry their new-token count inside the prefill segment (`prefill <s>s (<n> new)` rather than a t/s rate), contributing prompt tokens with zero cache credit, making the hit-share stat a conservative floor; (5) engine restarts show up as `pinning weights` startup banners — roughly one per fortnight at time of writing; (6) the summary line's spec tag drifts — `mtp` before the 2027-01-01 engine change, `dflash2` after it, and free to become something else tomorrow — so every panel here detects summaries tag-agnostically (`|= \"serve_api: \"` plus `|= \" tok in \"` filters and leading-digit-run extraction), letting historic and new journals parse side by side in one window.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -60,7 +60,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" [$__range]))",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" [$__range]))",
           "instant": true,
           "legendFormat": "completions",
           "range": false,
@@ -101,7 +101,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range]))",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range]))",
           "instant": true,
           "legendFormat": "output tokens",
           "range": false,
@@ -142,7 +142,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range]))",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range]))",
           "instant": true,
           "legendFormat": "prompt tokens",
           "range": false,
@@ -183,7 +183,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) / sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[$__range]))",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) / sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[$__range]))",
           "instant": true,
           "legendFormat": "t/s",
           "range": false,
@@ -231,7 +231,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "100 * sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"[(](?P<c>[0-9]+) cached\" | unwrap c | __error__=\"\")[$__range])) / sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range]))",
+          "expr": "100 * sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"[(](?P<c>[0-9]+) cached\" | unwrap c | __error__=\"\")[$__range])) / sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range]))",
           "instant": true,
           "legendFormat": "hit share",
           "range": false,
@@ -341,7 +341,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" [1m]))",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" [1m]))",
           "legendFormat": "req/min",
           "refId": "A"
         }
@@ -397,14 +397,14 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[1m]))",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[1m]))",
           "legendFormat": "output tok/min",
           "refId": "A"
         },
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[1m]))",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[1m]))",
           "legendFormat": "prompt tok/min",
           "refId": "B"
         }
@@ -460,14 +460,14 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"s = (?P<t>[0-9.]+) t/s [|]\" | unwrap t | __error__=\"\")[10m])",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"s = (?P<t>[0-9.]+) t/s [|]\" | unwrap t | __error__=\"\")[10m])",
           "legendFormat": "mean t/s",
           "refId": "A"
         },
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.95, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"s = (?P<t>[0-9.]+) t/s [|]\" | unwrap t | __error__=\"\")[10m])",
+          "expr": "quantile_over_time(0.95, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"s = (?P<t>[0-9.]+) t/s [|]\" | unwrap t | __error__=\"\")[10m])",
           "legendFormat": "p95 t/s",
           "refId": "B"
         }
@@ -531,14 +531,14 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.5, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[10m])",
+          "expr": "quantile_over_time(0.5, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[10m])",
           "legendFormat": "p50",
           "refId": "A"
         },
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.95, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[10m])",
+          "expr": "quantile_over_time(0.95, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[10m])",
           "legendFormat": "p95",
           "refId": "B"
         }
@@ -594,7 +594,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prefill [0-9.]+s = (?P<pt>[0-9.]+) t/s\" | unwrap pt | __error__=\"\")[10m])",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prefill [0-9.]+s = (?P<pt>[0-9.]+) t/s\" | unwrap pt | __error__=\"\")[10m])",
           "legendFormat": "mean prefill t/s",
           "refId": "A"
         }
@@ -650,7 +650,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"commit (?P<c>[0-9.]+)/round\" | unwrap c | __error__=\"\")[10m])",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"commit (?P<c>[0-9.]+)/round\" | unwrap c | __error__=\"\")[10m])",
           "legendFormat": "commit tok/round",
           "refId": "A"
         }
@@ -714,7 +714,7 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "(sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" [5m])) / 300) * avg(avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[1h]))",
+          "expr": "(sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" [5m])) / 300) * avg(avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[1h]))",
           "legendFormat": "est. concurrent streams",
           "refId": "A"
         }
@@ -913,14 +913,14 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"pool [0-9]+/[0-9]+ (?P<u>[0-9.]+)%\" | unwrap u | __error__=\"\")[10m])",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"pool [0-9]+/[0-9]+ (?P<u>[0-9.]+)%\" | unwrap u | __error__=\"\")[10m])",
           "legendFormat": "mean %",
           "refId": "A"
         },
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "max_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"pool [0-9]+/[0-9]+ (?P<u>[0-9.]+)%\" | unwrap u | __error__=\"\")[10m])",
+          "expr": "max_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"pool [0-9]+/[0-9]+ (?P<u>[0-9.]+)%\" | unwrap u | __error__=\"\")[10m])",
           "legendFormat": "max %",
           "refId": "B"
         }
@@ -1060,7 +1060,7 @@
     },
     {
       "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
-      "description": "Latest completions with the summary line reformatted from its extracted fields: output tokens, generation seconds, decode t/s, prompt tokens, cache-hit tokens and share, MTP commit rate. Newest first.",
+      "description": "Latest completions with the summary line reformatted from its extracted fields: output tokens, generation seconds, decode t/s, prompt tokens, cache-hit tokens and share (target A, warm-cache rows) or a bare prompt token count (target B, cold rows whose prefill segment carries new-token counts instead of a rate), speculative-decode commit rate. Tag-agnostic across both the historic (mtp) and current (dflash*) spec tags. Newest first.",
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "gridPos": { "h": 10, "w": 24, "x": 0, "y": 42 },
       "id": 25,
@@ -1078,8 +1078,14 @@
         {
           "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
           "editorMode": "code",
-          "expr": "{host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<out_tok>[0-9]+) tok in (?P<gen_s>[0-9.]+)s = (?P<decode_tps>[0-9.]+) t/s [|] (?P<rounds>[0-9]+) rounds, commit (?P<commit>[0-9.]+)/round [|] prompt (?P<prompt_tok>[0-9]+)( [(](?P<cached_tok>[0-9]+) cached, (?P<hit_pct>[0-9.]+)%[)]| [(](?P<new_tok>[0-9]+) new[)])\" | line_format \"{{.out_tok}} tok in {{.gen_s}}s @ {{.decode_tps}} t/s | prompt {{.prompt_tok}} tok, cached {{.cached_tok}} ({{.hit_pct}}%) | commit {{.commit}}/round\"",
+          "expr": "{host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<out_tok>[0-9]+) tok in (?P<gen_s>[0-9.]+)s = (?P<decode_tps>[0-9.]+) t/s [|] (?P<rounds>[0-9]+) rounds, commit (?P<commit>[0-9.]+)/round [|] prompt (?P<prompt_tok>[0-9]+) [(](?P<cached_tok>[0-9]+) cached, (?P<hit_pct>[0-9.]+)%\" | line_format \"{{.out_tok}} tok in {{.gen_s}}s @ {{.decode_tps}} t/s | prompt {{.prompt_tok}} tok, cached {{.cached_tok}} ({{.hit_pct}}%) | commit {{.commit}}/round\"",
           "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "{host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<out_tok>[0-9]+) tok in (?P<gen_s>[0-9.]+)s = (?P<decode_tps>[0-9.]+) t/s [|] (?P<rounds>[0-9]+) rounds, commit (?P<commit>[0-9.]+)/round [|] prompt (?P<prompt_tok>[0-9]+), prefill\" | line_format \"{{.out_tok}} tok in {{.gen_s}}s @ {{.decode_tps}} t/s | prompt {{.prompt_tok}} tok | commit {{.commit}}/round\"",
+          "refId": "B"
         }
       ],
       "title": "Recent completions (parsed)",
@@ -1226,7 +1232,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.435000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.875000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.435000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.875000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1242,7 +1248,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 3.700000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 18.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 3.700000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 18.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1258,7 +1264,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1274,7 +1280,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1290,7 +1296,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1306,7 +1312,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1322,7 +1328,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.054600) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.156000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.054600) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.156000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1338,7 +1344,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.610000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.830000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.610000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.830000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1354,7 +1360,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.050000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.240000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.050000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.240000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1370,7 +1376,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.767800) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.303400)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.767800) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.303400)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1386,7 +1392,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.278400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.140000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.278400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.140000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1402,7 +1408,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.278400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.580000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.278400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.580000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1418,7 +1424,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.076200) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.902000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.076200) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.902000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1434,7 +1440,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.540000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.840000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.540000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.840000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1525,7 +1531,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 40.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 200.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 40.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 200.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1541,7 +1547,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 12.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 75.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 12.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 75.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1557,7 +1563,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1573,7 +1579,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1589,7 +1595,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1605,7 +1611,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1621,7 +1627,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1637,7 +1643,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1653,7 +1659,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1669,7 +1675,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1685,7 +1691,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1701,7 +1707,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1717,7 +1723,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 33.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 33.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1733,7 +1739,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 30.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 30.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1749,7 +1755,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 25.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 25.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1765,7 +1771,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1781,7 +1787,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1797,7 +1803,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1813,7 +1819,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1829,7 +1835,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 3.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 15.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 3.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 15.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1845,7 +1851,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 12.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 12.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1861,7 +1867,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 12.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 12.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1877,7 +1883,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1893,7 +1899,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1909,7 +1915,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1925,7 +1931,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1941,7 +1947,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1957,7 +1963,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1973,7 +1979,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -1989,7 +1995,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2005,7 +2011,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2021,7 +2027,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 6.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 6.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2037,7 +2043,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.680000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.280000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.680000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.280000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2053,7 +2059,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2069,7 +2075,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2085,7 +2091,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2101,7 +2107,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2117,7 +2123,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2133,7 +2139,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2149,7 +2155,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.400000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.400000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.400000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.400000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2165,7 +2171,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.320000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.960000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.320000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.960000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2181,7 +2187,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2197,7 +2203,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2213,7 +2219,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.825000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.125000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.825000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.125000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2229,7 +2235,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.750000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.750000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.750000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.750000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2245,7 +2251,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.750000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.750000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.750000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.750000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2261,7 +2267,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.700000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.100000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.700000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.100000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2277,7 +2283,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.370000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.250000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.370000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.250000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2293,7 +2299,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.370000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.250000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.370000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.250000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2309,7 +2315,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 8.000000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 8.000000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2325,7 +2331,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.192000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 15.900000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.192000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 15.900000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2341,7 +2347,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2357,7 +2363,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2373,7 +2379,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.250000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.250000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2389,7 +2395,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.215600) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.646800)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.215600) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.646800)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2405,7 +2411,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2421,7 +2427,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2437,7 +2443,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.150000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.600000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.150000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.600000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2453,7 +2459,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.130000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.590000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.130000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.590000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2469,7 +2475,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2485,7 +2491,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2501,7 +2507,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2517,7 +2523,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.077400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.554000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.077400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.554000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2533,7 +2539,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.084000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.240000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.084000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.240000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2549,7 +2555,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.075000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.250000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.075000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.250000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2565,7 +2571,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.060000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.180000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.060000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.180000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2581,7 +2587,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.042000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.120000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.042000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.120000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
@@ -2597,7 +2603,7 @@
 
           "editorMode": "code",
 
-          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.040000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.300000)) / 1000000 * (${usd_scale})",
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.040000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: \" |= \" tok in \" | regexp \"serve_api: [^ ]+ (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.300000)) / 1000000 * (${usd_scale})",
 
           "instant": true,
 
