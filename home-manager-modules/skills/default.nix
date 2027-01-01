@@ -258,6 +258,7 @@ let
       extension-vetting = ./skills/extension-vetting;
       git-commit = ./skills/git-commit;
       nix-build-verification = ./skills/nix-build-verification;
+      nix-config-lifecycle = ./skills/nix-config-lifecycle;
       nix-ops = ./skills/nix-ops;
       nix-tooling-workflow = ./skills/nix-tooling-workflow;
       nixos-test-dev = ./skills/nixos-test-dev;
