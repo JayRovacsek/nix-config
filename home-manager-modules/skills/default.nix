@@ -261,6 +261,7 @@ let
       nix-ops = ./skills/nix-ops;
       nix-tooling-workflow = ./skills/nix-tooling-workflow;
       nixos-test-dev = ./skills/nixos-test-dev;
+      observability-contract = ./skills/observability-contract;
       product-management = ./skills/product-management;
       working-with-nix = ./skills/working-with-nix;
     };
