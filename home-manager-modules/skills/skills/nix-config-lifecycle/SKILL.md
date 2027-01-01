@@ -26,12 +26,12 @@ full spine onto work that does not need it.
 
 ## Entry / triage table
 
-| User trigger                    | Entry                                    |
-| ------------------------------- | ---------------------------------------- |
-| New/changed module design       | Full flow from design                    |
-| "Help me address issues with X" | Triage first (§Triage), then route       |
-| "Deploy is done, check it"      | Validation at the right checkpoint stage |
-| "Can this be built?"            | Eval + build; stop at deploy brief       |
+| User trigger                    | Entry                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| New/changed module design       | Full flow from design                                                                            |
+| "Help me address issues with X" | Triage first (§Triage), then route: retro-fit (instrument first) → fix via lifecycle, or monitor |
+| "Deploy is done, check it"      | Validation at the right checkpoint stage                                                         |
+| "Can this be built?"            | Eval + build; stop at deploy brief                                                               |
 
 Proportionality: a one-line fix, packaging tweak, or doc touch-up runs on the normal
 repair loop — do NOT spin up the spine. Engage it when the change touches design,
@@ -56,6 +56,8 @@ retained (365 d in Prometheus and Loki):
 - Never skip the human deploy gate.
 - Validation findings implying further changes re-enter at eval.
 - Report blindness honestly: undecorated services get "unverifiable", never green.
+- No silent phase jumps: when you skip a phase as trivial, SAY SO in the report;
+  never claim a phase ran without the evidence for it.
 - Decompose via AGENTS.md: design/eval/build → `nix-wizard`; briefs + validation →
   `fleet-validator`; reviews → `code-reviewer*`; product framing → `orchestrate`;
   parallel guests → `dispatching-parallel-agents` / `agent-teams-*` skills.
@@ -70,7 +72,7 @@ retained (365 d in Prometheus and Loki):
 
 ## Rationalisations (seeded from the RED baseline; EXTEND as loopholes surface)
 
-Task 7's REFACTOR loop appends newly observed loopholes to this table as they surface.
+Append newly observed loopholes as new rows here as they surface.
 
 | Excuse                                                                 | Reality                                                                                                                                                                              |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
