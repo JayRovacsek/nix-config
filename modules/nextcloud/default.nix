@@ -106,7 +106,6 @@ in
           contacts
           files_automatedtagging
           oidc_login
-          previewgenerator
           recognize
           twofactor_webauthn
           ;
