@@ -6,7 +6,7 @@
 
   services.halogen-flash-server = {
     enable = true;
-    enableVision = false;
+    enableVision = true;
     hostAddress = "0.0.0.0";
     # Run the nix-built package directly instead of the upstream OCI image.
     runtime = "package";
@@ -20,7 +20,7 @@
     checkpointFile = "qwen4-35b-a3b-ht5.hgn";
     # The ht5 repo ships the SHARED lookup table under the ht4 name.
     lookupTableFile = "qwen4-35b-a3b-ht4-ngram.hgn";
-    # Same vision-tower name in both repos; unused while enableVision = false.
+    # Same vision-tower name in both repos; validated as a gated artefact.
     visionFile = "qwen4-35b-a3b-vision.hgn";
     # Sampler defaults for the stack. Tuning history: Qwen suggested presence
     # penalty 1.5, which injected stray nonsense in most sessions (persisted
