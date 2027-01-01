@@ -74,6 +74,11 @@ let
       ephemeral = false;
       inherit (config.age.secrets.preauth-admin) path;
     }
+    {
+      name = "ai";
+      ephemeral = false;
+      inherit (config.age.secrets.preauth-ai) path;
+    }
   ];
 
   # Admin devices can reach everything on the tailnet. Since 0.29, "*" as a

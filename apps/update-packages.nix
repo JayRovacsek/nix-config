@@ -7,8 +7,17 @@ let
 
   # nix-update invokes `nix` purely via PATH (there is no flag to point it
   # elsewhere), so Lix is placed at the front of PATH and every nix
-  # invocation nix-update makes resolves to it.
-  lix = self.inputs.lix.packages.${system}.default;
+  # invocation nix-update makes resolves to it. Uses the same patched LiX as
+  # modules/lix/default.nix so the installcheck repairs travel with the app.
+  lix = self.inputs.lix.packages.${system}.default.overrideAttrs (
+    _final: prev: {
+      patches = (prev.patches or [ ]) ++ [
+        ../overlays/patches/lix/0001-functional2-tap-shared-dest.patch
+        ../overlays/patches/lix/0002-functional-mtls-server-cert-san.patch
+        ../overlays/patches/lix/0003-functional2-fetch-credentials-server-san.patch
+      ];
+    }
+  );
 
   # --------------------------------------------------------------------------
   # Tunables

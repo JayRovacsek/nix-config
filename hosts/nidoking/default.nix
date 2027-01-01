@@ -15,9 +15,10 @@ in
     agenix
     alloy
     container-guest
-    immich
+    # immich
     nextcloud
     nginx
+    nginx-geo
     nix-topology
     time
     timesyncd

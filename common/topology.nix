@@ -46,8 +46,33 @@ let
   # onto, so it binds to that network without needing the bridge hop.
   dragoniteContainers = self.nixosConfigurations.dragonite.config.containers or { };
 
+  # Microvm analogue: the adapter's guests carry no `containers`-style
+  # projection, but their VLAN membership is an inventory FACT (hosts.<n>.vlan),
+  # and the host side already joins each guest's tap onto br-<vlan>. Project
+  # the same eth0->vlan connection for them so a microvm guest reads on the
+  # graph exactly like a container guest; VLAN-less guests render unconnected
+  # (the adapter's documented "no automatic attachment" honesty rule).
+  dragoniteMicrovms = builtins.attrNames (
+    self.nixosConfigurations.dragonite.config.microvm.vms or { }
+  );
+
+  dragoniteMicrovmNodes = lib.filterAttrs (name: _: lib.hasAttr name topologyHosts) (
+    lib.listToAttrs (
+      map (n: {
+        name = n;
+        value = {
+          deviceType = "nixos";
+          interfaces.eth0.physicalConnections = lib.optionals (
+            (self.common.config.hosts.${n}.vlan or null) != null
+          ) [ (mkConnection "dragonite" self.common.config.hosts.${n}.vlan) ];
+        };
+      }) dragoniteMicrovms
+    )
+  );
+
   dragoniteVlans = lib.unique (
-    lib.mapAttrsToList (_: c: lib.removePrefix "br-" c.hostBridge) dragoniteContainers
+    (lib.mapAttrsToList (_: c: lib.removePrefix "br-" c.hostBridge) dragoniteContainers)
+    ++ lib.filter (v: v != null) (map (n: self.common.config.hosts.${n}.vlan or null) dragoniteMicrovms)
   );
 
   dragoniteContainerNodes = lib.filterAttrs (name: _: lib.hasAttr name topologyHosts) (
@@ -231,7 +256,8 @@ in
       };
     };
   }
-  // dragoniteContainerNodes;
+  // dragoniteContainerNodes
+  // dragoniteMicrovmNodes;
 
   networks =
     let

@@ -82,6 +82,18 @@ in
 
       configureRedis = true;
 
+      # The previewgenerator app in extraApps below is inert on its own: the
+      # NuschtOS module gates all of its companion machinery — the 10-minute
+      # `preview:pre-generate` timer, the boot-time size-setup oneshot and
+      # the ffmpeg PATH injection into the php-fpm pool — behind
+      # configurePreviewSettings, which defaults to imaginary.enable (off
+      # here). Without it, thumbnails rode solely on Nextcloud core's lazy
+      # generation queue, which stalled around 2026-12-18/20: every newer
+      # upload persisted but stayed thumbnail-less (chronic core/preview 404s,
+      # Memories spinning forever on jobs that never ran, phone clients
+      # reporting files "not uploaded"). Enable the full pipeline.
+      configurePreviewSettings = true;
+
       config.dbtype = "mysql";
 
       database.createLocally = true;
@@ -94,7 +106,6 @@ in
           contacts
           files_automatedtagging
           oidc_login
-          previewgenerator
           recognize
           twofactor_webauthn
           ;
@@ -105,6 +116,15 @@ in
       https = true;
 
       maxUploadSize = "20G";
+
+      # The nixpkgs default (120 s) caps how long the guest nginx will wait
+      # on php-fpm for a response. Multi-gigabyte InstantUpload videos
+      # (January 2027 audit: WAN transfers occupying connections up to
+      # ~532 s, with a 408/400/499 failure storm on VID_* PUTs) can spend
+      # minutes in the post-spool move/DB-write phase; align with the
+      # front-door timers in nidorina's nextcloud-app-extra so neither hop
+      # snaps a transfer the other still considers healthy.
+      fastcgiTimeout = 600;
 
       nginx.enableFastcgiRequestBuffering = true;
 
@@ -339,6 +359,18 @@ in
       };
       redis.enable = true;
     };
+
+    # The exporter defaults to redis://localhost:6379, but nixpkgs gives
+    # NAMED redis instances port = 0 (socket-only), so prometheus-redis-
+    # exporter could never connect and logged "Couldn't connect to redis"
+    # every 15 s for 30+ days — misread as a dead Redis while Nextcloud
+    # (wired to the unix socket by nixpkgs' configureRedis) stayed healthy.
+    # Open the loopback TCP listener (bind already defaults to 127.0.0.1,
+    # guest-local only); Nextcloud's config.php keeps using the socket, so
+    # the app side is untouched. The exporter-side alternative
+    # (-redis.addr=unix://…) was rejected: it needs the redis-exporter user
+    # in the nextcloud group or loosened socket perms.
+    redis.servers.nextcloud.port = 6379;
 
     redis.servers.nextcloud.settings = {
       maxmemory = "512m";

@@ -146,6 +146,14 @@ desktop, ROCm playground and remote-build client in one
 
 Named after the infamous glitch Pokemon, because of course it was
 
+Once deployed, it joins the tailnet as `tag:ai` and runs `services.opencode-serve-jail`:
+an OpenCode server sandboxed by ai-jail (open-yolo posture), bound to
+loopback and fronted tailnet-only via `tailscale serve` (HTTPS, never
+public), pairing the official OpenCode mobile app against
+`https://missingno.<tailnet suffix>.ts.net`. Operator runbook:
+`docs/runbooks/opencode-serve-jail-deploy.md`; design record:
+`docs/superpowers/plans/2026-12-14-opencode-serve-jail-case-a.md`.
+
 ![Missingno](https://archives.bulbagarden.net/media/upload/b/b7/Missingno.png?raw=true)
 
 ## Mr Mime

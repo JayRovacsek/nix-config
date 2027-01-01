@@ -6,8 +6,9 @@
 # ("container" | "microvm"), and this module partitions the inventory into
 # the two adapter rosters instead of hardcoding names. The post-af8067c3
 # twenty-name container roster (weezing = the tdarr controller/worker guest)
-# is reproduced exactly: those twenty entries declare backend = "container",
-# every other inventory entry declares nothing and joins no fleet.
+# grew with smeargle (backend-declared, inventory-derived); the invariant is
+# unchanged: every fleet entry declares backend = "container", and every
+# other inventory entry declares nothing and joins no fleet.
 #
 # Both host adapters are imported from here. The MICROVM-side import is
 # CONDITIONAL on a non-empty microvm roster, deliberately: the pinned

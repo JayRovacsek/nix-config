@@ -16,17 +16,13 @@ in
 
   linux = [
     self.overlays.aggregateModules
-    self.overlays.element-desktop
-    self.overlays.makeModulesClosure
-    self.overlays.moonlight-wayland
-    self.overlays.mpvpaper
-    self.overlays.ranger
-    self.overlays.waybar
+    self.overlays.handbrake
+    self.overlays.onnxruntime
+    self.overlays.opencv
   ];
 
   system-agnostic = [
     agenix.overlays.default
     nur.overlays.default
-    self.overlays.lib
   ];
 }

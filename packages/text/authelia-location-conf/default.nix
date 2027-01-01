@@ -2,6 +2,8 @@
   self,
   writeTextFile,
   autheliaUrl ? null,
+  scheme ? "https",
+  ...
 }:
 let
   inherit (self.common.config.services) authelia;
@@ -25,10 +27,16 @@ writeTextFile {
 
         ## Headers
         ## The headers starting with X-* are required.
-        proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
+        ## Scheme pinned like in authelia-authrequest.conf: behind the
+        ## anubis->dispatcher topology the auth hop is a plaintext fabric
+        ## listener, so $scheme would forward X-Original-URL /
+        ## X-Forwarded-Proto as http and misrepresent the browser-facing
+        ## protocol to Authelia. Callers may override for non-TLS
+        ## deployments.
+        proxy_set_header X-Original-URL ${scheme}://$http_host$request_uri;
         proxy_set_header X-Original-Method $request_method;
         proxy_set_header X-Forwarded-Method $request_method;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto ${scheme};
         proxy_set_header X-Forwarded-Host $http_host;
         proxy_set_header X-Forwarded-Uri $request_uri;
         proxy_set_header X-Forwarded-For $remote_addr;
@@ -38,7 +46,7 @@ writeTextFile {
         ## Basic Proxy Configuration
         proxy_pass_request_body off;
         proxy_next_upstream error timeout invalid_header http_500 http_502 http_503; # Timeout if the real server is dead
-        proxy_redirect http:// $scheme://;
+        proxy_redirect http:// ${scheme}://;
         proxy_http_version 1.1;
         proxy_cache_bypass $cookie_session;
         proxy_no_cache $cookie_session;

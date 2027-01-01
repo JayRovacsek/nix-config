@@ -78,7 +78,9 @@ in
       nixos-hardware.nixosModules.framework-desktop-amd-ai-max-300-series
     ]);
 
-  age.identityPaths = [ "/agenix/id-ed25519-${config.networking.hostName}-primary" ];
+  age = {
+    identityPaths = [ "/agenix/id-ed25519-${config.networking.hostName}-primary" ];
+  };
 
   boot = {
     binfmt.emulatedSystems = [
@@ -153,9 +155,7 @@ in
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
-  programs = {
-    fuse.userAllowOther = true;
-  };
+  programs.fuse.userAllowOther = true;
 
   remoteBuilds = lib.mkForce {
     machineConfigs = [
@@ -190,13 +190,10 @@ in
         support32Bit = true;
       };
       pulse.enable = true;
-      # If you want to use JACK applications, uncomment this
-      # jack.enable = true;
     };
 
     pulseaudio.enable = false;
 
-    # videoDrivers comes from the amd-gpu module.
     xserver.enable = true;
   };
 
@@ -206,6 +203,4 @@ in
     "autovt@tty1".enable = false;
     "getty@tty1".enable = false;
   };
-
-  virtualisation.docker.enable = true;
 }

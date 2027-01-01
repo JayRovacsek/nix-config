@@ -13,6 +13,7 @@ let
   inherit (self.lib.host)
     extend-host
     extend-host-as-container
+    extend-host-as-microvm
     make-minimal-host
     ;
 
@@ -86,8 +87,17 @@ in
   poliwag = extend-host-as-container unstable-x86-base "poliwag";
   porygon = extend-host-as-container unstable-x86-base "porygon";
   slowpoke = extend-host-as-container unstable-x86-base "slowpoke";
+  # MiniMax-H3 generator guest: mirrors the goldeen/weezing CUDA pkgset for
+  # fleet parity; the H3 engine itself is the Vulkan build, accelerated on
+  # NVIDIA via the device nodes and /run/opengl-driver the inventory binds.
+  smeargle = extend-host-as-container unstable-x86-cuda-base "smeargle";
   staryu = extend-host-as-container unstable-x86-base "staryu";
   tentacruel = extend-host-as-container unstable-x86-base "tentacruel";
+
+  # MicroVM guests (qemu backend on dragonite; the RUNNING guest is the
+  # microvm-host adapter's nested evaluation — this registration gives the
+  # guest first-class-host status: topology node, standalone eval, build-vm)
+  snorlax = extend-host-as-microvm unstable-x86-base "snorlax";
 
   ## WSL Configuration
   zubat = extend-host unstable-x86-base "zubat";

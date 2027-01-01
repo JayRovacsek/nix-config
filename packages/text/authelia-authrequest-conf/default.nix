@@ -1,6 +1,7 @@
 {
   writeTextFile,
   domain ? "authelia.rovacsek.com",
+  scheme ? "https",
   ...
 }:
 # TODO: figure if I can ever remove the hardcoded site value on the
@@ -17,7 +18,10 @@ writeTextFile {
     # set_escape_uri $target_url $scheme://$http_host$request_uri;
 
     ## Uncomment this line if you're using NGINX without the http_set_misc module.
-    set $target_url $scheme://$http_host$request_uri;
+    # Pin the public-facing scheme: behind the anubis->dispatcher topology the
+    # auth hop is a plaintext listener, so $scheme would wrongly render
+    # rd=http://... . Callers may override for non-TLS deployments.
+    set $target_url ${scheme}://$http_host$request_uri;
 
     ## Save the upstream response headers from Authelia to variables.
     auth_request_set $user $upstream_http_remote_user;

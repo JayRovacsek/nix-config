@@ -361,6 +361,24 @@ in
                 allowUnfree = lib.mkForce true;
                 cudaSupport = true;
               };
+
+              # Guests evaluate with cudaSupport forced on above, so
+              # CUDA-flavoured packages flow into their images. Register the
+              # repo overlays fixing cuda-sourced build failures (see
+              # overlays/default.nix): the opencv entry pins CUDA_CUDA_LIBRARY
+              # to the cudart driver stub; the handbrake entry drops a
+              # redundant ffmpeg patch that conflicts with 8.1.4; the
+              # onnxruntime entry strips an unacceleratable sm_107 target whose
+              # FP4 kernels ptxas rejects. nixpkgs.
+              # overlays declared in a module are collected into that guest's
+              # package set at eval time, so each fix applies inside every
+              # guest evaluation regardless of how its pkgset is threaded.
+              nixpkgs.overlays = [
+                self.overlays.handbrake
+                self.overlays.onnxruntime
+                self.overlays.opencv
+              ];
+
               age = {
                 identityPaths = [
                   (guest-contract.agenix-identity-path pokemon.name)

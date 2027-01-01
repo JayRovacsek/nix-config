@@ -5,16 +5,29 @@
   ...
 }:
 let
-  inherit (self.common.config.services) loki prometheus telegraf;
+  inherit (self.common.config.services)
+    harmonia
+    loki
+    prometheus
+    telegraf
+    ;
 
   blocky-enabled = config.services.blocky.enable;
   cadvisor-enabled = config.services.cadvisor.enable;
   clamav-enabled = config.services.clamav.daemon.enable;
+  harmonia-enabled = config.services.harmonia.cache.enable;
   mysql-enabled = config.services.prometheus.exporters.mysqld.enable;
-  nextcloud-enabled = config.services.prometheus.exporters.redis.enable;
+  nextcloud-enabled = config.services.prometheus.exporters.nextcloud.enable;
   nginx-enabled = config.services.nginx.enable;
+  # The nginx-geo module is only imported on opted-in hosts; an ungated
+  # config.services.nginx-geo.* reference would throw "undefined option" on
+  # evaluations that lack the module (including the nixosConfigurations test
+  # hosts), so gate on option presence first, then on enablement.
+  nginx-geo-module-present = lib.hasAttrByPath [ "services" "nginx-geo" ] config;
+  nginx-geo-enabled = nginx-geo-module-present && config.services.nginx-geo.enable;
   node-enabled = config.services.prometheus.exporters.node.enable;
   redis-enabled = config.services.prometheus.exporters.redis.enable;
+  restic-enabled = config.services.prometheus.exporters.restic.enable;
   # TODO: change this so it checks for zfs also.
   telegraf-enabled = config.services.telegraf.enable;
 
@@ -41,6 +54,20 @@ let
         labels.host = config.networking.hostName;
         targets = [
           "127.0.0.1:${builtins.toString config.services.cadvisor.port}"
+        ];
+      }
+    ];
+  };
+
+  harmonia-prom-config = {
+    job_name = "harmonia";
+    scheme = "http";
+
+    static_configs = [
+      {
+        labels.host = config.networking.hostName;
+        targets = [
+          "127.0.0.1:${builtins.toString harmonia.port}"
         ];
       }
     ];
@@ -99,6 +126,22 @@ let
     ];
   };
 
+  # Loopback exposition of the nginx-geo origin counter (see
+  # modules/nginx-geo/default.nix); the `host` label rides on Alloy
+  # injection exactly like every other push-style job above.
+  nginx-geo-prom-config = {
+    job_name = "nginx-geo";
+    scheme = "http";
+    static_configs = [
+      {
+        labels.host = config.networking.hostName;
+        targets = [
+          "127.0.0.1:${builtins.toString config.services.nginx-geo.port}"
+        ];
+      }
+    ];
+  };
+
   # Tail the JSON access log. Alloy 1.22's static converter supports the json
   # stage, but it doesn't reliably promote labels here, so the JSON fields
   # (status, method, uri, remote_addr, server_name, http_user_agent,
@@ -139,6 +182,19 @@ let
         labels.host = config.networking.hostName;
         targets = [
           "127.0.0.1:${builtins.toString config.services.prometheus.exporters.redis.port}"
+        ];
+      }
+    ];
+  };
+
+  restic-prom-config = {
+    job_name = "restic";
+    scheme = "http";
+    static_configs = [
+      {
+        labels.host = config.networking.hostName;
+        targets = [
+          "127.0.0.1:${builtins.toString config.services.prometheus.exporters.restic.port}"
         ];
       }
     ];
@@ -237,11 +293,14 @@ in
               scrape_configs =
                 (lib.optional blocky-enabled blocky-prom-config)
                 ++ (lib.optional cadvisor-enabled cadvisor-prom-config)
+                ++ (lib.optional harmonia-enabled harmonia-prom-config)
                 ++ (lib.optional mysql-enabled mysql-prom-config)
                 ++ (lib.optional nextcloud-enabled nextcloud-prom-config)
                 ++ (lib.optional nginx-enabled nginx-prom-config)
+                ++ (lib.optional nginx-geo-enabled nginx-geo-prom-config)
                 ++ (lib.optional node-enabled node-prom-config)
                 ++ (lib.optional redis-enabled redis-prom-config)
+                ++ (lib.optional restic-enabled restic-prom-config)
                 ++ (lib.optional telegraf-enabled zfs-telegraf-config);
             }
           ];

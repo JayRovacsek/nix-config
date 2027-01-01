@@ -1,0 +1,13 @@
+# Local companion to the generated typos configuration.
+#
+# The canonical ignore list lives in flake.nix (git-hooks `typos.ignored-words`),
+# and the pre-commit hook pins a store-rendered copy of it. Until the next
+# `nix develop` regeneration picks up the flake change, this file supplies the
+# same words implicitly (typos merges repo-local config alongside --config) so
+# commits from environments without a nix CLI still pass the hook.
+#
+# AX = Åland Islands, FO = Faroe Islands: ISO 3166-1 alpha-2 codes used
+# verbatim by the nginx-geo country table (modules/nginx-geo).
+[default.extend-words]
+AX = "AX"
+FO = "FO"

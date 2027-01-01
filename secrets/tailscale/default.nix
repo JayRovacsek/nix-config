@@ -9,6 +9,10 @@ let
     dragonite-primary-key
     dragonite-secondary-key
   ];
+  hardware-token-keys = with keys; [
+    hardware-token-primary-key
+    hardware-token-secondary-key
+  ];
   jigglypuff-keys = with keys; [
     jigglypuff-primary-key
     jigglypuff-secondary-key
@@ -80,6 +84,13 @@ let
 
   # Group keys by function
   admin-keys = alakazam-keys ++ dragonite-keys ++ gastly-keys ++ magikarp-keys;
+  # Value provenance: the pre-auth secrets in this folder are fabricated
+  # locally rather than issued by headscale — the ai value was generated
+  # under a charset guard yielding a well-formed tskey candidate, which the
+  # control plane only adopts once magikarp seeds the tag. Regenerate on the
+  # control host (revoking the stray key first) if a join ever refuses one:
+  # docs/runbooks/opencode-serve-jail-deploy.md §b.
+  ai-keys = magikarp-keys ++ hardware-token-keys;
   auth-keys = nidorina-keys ++ magikarp-keys;
   dns-keys = igglybuff-keys ++ jigglypuff-keys ++ magikarp-keys;
   download-keys =
@@ -100,6 +111,11 @@ in
 {
   ## Tailscale preauth keys
   "preauth-admin.age".publicKeys = admin-keys;
+  # magikarp decrypts this to seed tag:ai into the database; missingno
+  # decrypts it as its client authKeyFile via the hardware-token
+  # identities. Personal keys stay out of the secrets/tailscale groups —
+  # recovery recipients live on the password secret instead.
+  "preauth-ai.age".publicKeys = ai-keys;
   "preauth-auth.age".publicKeys = auth-keys;
   "preauth-dns.age".publicKeys = dns-keys;
   "preauth-download.age".publicKeys = download-keys;

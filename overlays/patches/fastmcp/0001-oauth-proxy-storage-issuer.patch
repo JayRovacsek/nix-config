@@ -1,0 +1,9 @@
+--- a/tests/server/auth/test_oauth_proxy_storage.py
++++ b/tests/server/auth/test_oauth_proxy_storage.py
+@@ -208,5 +208,6 @@
+                 "allowed_redirect_uri_patterns": None,
+                 "cimd_document": None,
+                 "cimd_fetched_at": None,
++                "issuer": None,
+             }
+         )

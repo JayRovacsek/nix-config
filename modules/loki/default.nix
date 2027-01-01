@@ -36,6 +36,17 @@ in
       limits_config = {
         allow_structured_metadata = false;
         max_query_series = 100000;
+        # Purge chunks older than this via the compactor. Previously unset,
+        # leaving /srv/logs growing without bound (surveyed 2027-01-01);
+        # 365d mirrors the Prometheus retentionTime in modules/prometheus.
+        retention_period = "365d";
+      };
+
+      # Loki 3.x gates retention purging behind the compactor: without
+      # retention_enabled, limits_config.retention_period is enforced for
+      # queries only and never deletes chunks/indexes from disk.
+      compactor = {
+        retention_enabled = true;
       };
 
       schema_config.configs = [

@@ -1,6 +1,24 @@
-{ config, self, ... }:
+{
+  config,
+  pkgs,
+  self,
+  ...
+}:
 let
   inherit (self.common.config.services) grafana loki prometheus;
+
+  # Lift the Grafana dashboard bundled with harmonia straight out of the
+  # pinned source tarball the package builds from — same src, no second
+  # fetcher, no rebuild of the cache binary. Breaks loudly at build time
+  # if a future harmonia bump moves this file; re-check the path on bumps.
+  harmonia-dashboard =
+    pkgs.runCommand "harmonia-grafana-dashboard.json"
+      {
+        src = pkgs.harmonia.src;
+      }
+      ''
+        install -Dm444 "$src/harmonia-cache/harmonia-grafana-dashboard.json" "$out"
+      '';
 in
 {
   age.secrets = {
@@ -48,6 +66,18 @@ in
         {
           name = "Nginx Access Logs";
           options.path = ./dashboards/nginx.json;
+        }
+        {
+          name = "AI Inference (halogen-flash)";
+          options.path = ./dashboards/halogen-flash.json;
+        }
+        {
+          name = "Harmonia";
+          options.path = "${harmonia-dashboard}";
+        }
+        {
+          name = "Restic Exporter";
+          options.path = ./dashboards/restic-exporter.json;
         }
       ];
 

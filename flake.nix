@@ -2,29 +2,24 @@
   description = "NixOS/Darwin configurations";
 
   inputs = {
-    # Stable / Unstable split in packages
-    bleeding-edge.url = "github:nixos/nixpkgs";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    stable.url = "github:nixos/nixpkgs/release-26.11";
-
     agenix = {
       inputs.nixpkgs.follows = "nixpkgs";
       url = "github:ryantm/agenix";
     };
 
-    # ai-jail: AI-agent sandbox (bubblewrap + Landlock + seccomp).
-    # Upstream reviewed at 363561c86f07 (GPL-3.0-only, akitaonrails);
-    # its dev-only inputs are folded onto ours where shared.
+    # AI-agent sandbox (bubblewrap + Landlock + seccomp); upstream reviewed at
+    # 363561c86f07 (GPL-3.0-only), its dev-only inputs fold onto ours where shared.
     ai-jail = {
       inputs = {
         flake-utils.follows = "flake-utils";
         nixpkgs.follows = "nixpkgs";
         pre-commit-hooks.follows = "git-hooks";
         rust-overlay.follows = "rust-overlay";
-        treefmt-nix.follows = "treefmt-nix";
       };
       url = "github:akitaonrails/ai-jail";
     };
+
+    bleeding-edge.url = "github:nixos/nixpkgs";
 
     crane.url = "github:ipetkov/crane";
 
@@ -35,8 +30,8 @@
 
     direnv-instant = {
       inputs = {
-        nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
+        nixpkgs.follows = "nixpkgs";
       };
       url = "github:Mic92/direnv-instant";
     };
@@ -52,8 +47,6 @@
     };
 
     flake-parts.url = "github:hercules-ci/flake-parts";
-
-    flake-root.url = "github:srid/flake-root";
 
     flake-utils = {
       inputs.systems.follows = "systems";
@@ -75,8 +68,8 @@
 
     impermanence = {
       inputs = {
-        nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
+        nixpkgs.follows = "nixpkgs";
       };
       url = "github:nix-community/impermanence";
     };
@@ -111,44 +104,27 @@
     lix = {
       inputs = {
         flake-compat.follows = "flake-compat";
-        nixpkgs.follows = "nixpkgs";
-        # These shouldn't be overridden, but generally cause a large amount
-        # of extra store paths to be populated, being old nixpkgs references.
-        # The use of these attributes from my current understanding is just testing
-        # for lix, which we utilise pinned versions anyway.
-        nixpkgs-regression.follows = "nixpkgs";
+        # Deliberately followed despite being "wrong": overriding lix's pinned
+        # testing nixpkgs would populate a mass of old nixpkgs store paths, and
+        # lix itself only uses these for testing against our pinned version.
         nix_2_18.follows = "nixpkgs";
+        nixpkgs.follows = "nixpkgs";
+        nixpkgs-regression.follows = "nixpkgs";
         pre-commit-hooks.follows = "git-hooks";
       };
       url = "git+https://git.lix.systems/lix-project/lix?ref=refs/tags/2.96.0";
     };
 
-    # Upstream has no tagged releases, so we pin to a commit SHA rather than
-    # track the moving main branch. Kept between lix and nixbot to mirror the
-    # historical (pre-c8ca3184) wiring, which only followed nixpkgs.
+    # Upstream has no tagged releases, so pin to a commit SHA rather than
+    # track the moving main branch.
     microvm = {
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-      };
-      url = "github:microvm-nix/microvm.nix/b3d2faec8b67921d5ddbd424c52bef040f5d17d7";
-    };
-
-    nixbot = {
       inputs.nixpkgs.follows = "nixpkgs";
-      url = "github:Mic92/nixbot";
+      url = "github:microvm-nix/microvm.nix/b3d2faec8b67921d5ddbd424c52bef040f5d17d7";
     };
 
     nix-darwin = {
       inputs.nixpkgs.follows = "nixpkgs";
       url = "github:lnl7/nix-darwin/master";
-    };
-
-    nix-eval-jobs = {
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        treefmt-nix.follows = "treefmt-nix";
-      };
-      url = "github:nix-community/nix-eval-jobs";
     };
 
     nix-github-actions = {
@@ -178,6 +154,11 @@
       url = "github:oddlama/nix-topology";
     };
 
+    nixbot = {
+      inputs.nixpkgs.follows = "nixpkgs";
+      url = "github:Mic92/nixbot";
+    };
+
     nixos-generators = {
       inputs.nixpkgs.follows = "nixpkgs";
       url = "github:nix-community/nixos-generators";
@@ -188,6 +169,14 @@
       url = "github:NixOS/nixos-hardware/master";
     };
 
+    nixos-raspberrypi = {
+      inputs = {
+        flake-compat.follows = "flake-compat";
+        nixpkgs.follows = "nixpkgs";
+      };
+      url = "github:nvmd/nixos-raspberrypi/develop";
+    };
+
     nixos-wsl = {
       inputs = {
         flake-compat.follows = "flake-compat";
@@ -195,6 +184,8 @@
       };
       url = "github:nix-community/NixOS-WSL";
     };
+
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
     nixpkgs-wayland = {
       inputs = {
@@ -230,26 +221,20 @@
       url = "github:NuschtOS/nixos-modules";
     };
 
-    nixos-raspberrypi = {
-      url = "github:nvmd/nixos-raspberrypi/develop";
-      inputs = {
-        flake-compat.follows = "flake-compat";
-        nixpkgs.follows = "nixpkgs";
-      };
-    };
-
     plasma-manager = {
       inputs = {
-        nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
+        nixpkgs.follows = "nixpkgs";
       };
       url = "github:nix-community/plasma-manager";
     };
 
     rust-overlay = {
-      url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
+      url = "github:oxalica/rust-overlay";
     };
+
+    stable.url = "github:nixos/nixpkgs/release-26.11";
 
     stylix = {
       inputs = {
@@ -272,21 +257,34 @@
       url = "github:terranix/terranix";
     };
 
-    treefmt-nix = {
-      inputs.nixpkgs.follows = "nixpkgs";
-      url = "github:numtide/treefmt-nix";
+    # Wazuh agent package + NixOS modules (nealfennimore/wazuh-nixos).
+    # CACHE ALIGNMENT (owner decision 2026-12-31, superseding the initial
+    # plain nixpkgs-follows): the upstream Cachix closures were built by
+    # THEIR CI against THEIR OWN flake.lock's nixpkgs pin, and derivation
+    # paths — hence cache hits — require the identical nixpkgs evaluation
+    # environment. Empirically (2026-12-31), consuming the input without
+    # follows resolved wazuh's nixpkgs to the LIVE nixos-unstable tip rather
+    # than to the rev its own lockfile pins — so the alignment is made
+    # EXPLICIT instead: wazuh-nixpkgs below freezes the rev its flake.lock
+    # carries (0ae2bc1419c3f345984c2629e72e7a631820fa4d at the time of
+    # writing) and wazuh follows it. MAINTENANCE RULE: whenever the wazuh
+    # input is bumped, re-read the new revision's flake.lock and move
+    # wazuh-nixpkgs to match, or the cache silently stops hitting (source
+    # builds resume). Cost accepted: a second nixpkgs instantiation in the
+    # input graph. flake-utils still follows (pure build tooling — cannot
+    # affect package derivation paths).
+    wazuh = {
+      inputs = {
+        flake-utils.follows = "flake-utils";
+        nixpkgs.follows = "wazuh-nixpkgs";
+      };
+      url = "github:nealfennimore/wazuh-nixos";
     };
 
-    vulnix = {
-      inputs = {
-        flake-compat.follows = "flake-compat";
-        flake-parts.follows = "flake-parts";
-        flake-root.follows = "flake-root";
-        nixpkgs.follows = "nixpkgs";
-        treefmt-nix.follows = "treefmt-nix";
-      };
-      url = "github:nix-community/vulnix";
-    };
+    # Frozen nixpkgs rev for the wazuh input ONLY — see the cache-alignment
+    # note above; not a general pin (the fleet's own nixpkgs stays the root
+    # `nixpkgs` input).
+    wazuh-nixpkgs.url = "github:NixOS/nixpkgs/0ae2bc1419c3f345984c2629e72e7a631820fa4d";
   };
 
   outputs =
@@ -442,6 +440,10 @@
                 exclude = "*.age";
                 ignored-words = [
                   "Adge"
+                  # ISO 3166-1 alpha-2 codes used verbatim by the
+                  # nginx-geo country table (Faroe Islands, Åland).
+                  "AX"
+                  "FO"
                   "ags"
                   "analyzer"
                   "Analyzers"
@@ -591,6 +593,16 @@
             };
           }
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            # Anubis gateway fleet checks — reactivated after the orphaning
+            # cleanup 6c6435d1 had merely commented them out. VM tests need a
+            # Linux runner, so they gate identically to bedrock-connect.
+            anubis-integration = import ./tests/anubis-integration.nix {
+              inherit pkgs self;
+            };
+            anubis-proxy = import ./tests/anubis-proxy.nix {
+              inherit pkgs self;
+            };
+
             # BedrockConnect is deliberately Linux-only (see the
             # otherSkipNonLinux note in packages/default.nix), so this VM
             # test can only evaluate on Linux; gating keeps flake checks
@@ -598,6 +610,12 @@
             # evaluates but the NetherNet natives remain unexercised
             # there — only x86_64-linux has a verified run.
             bedrock-connect-integration = import ./tests/bedrock-connect-integration.nix {
+              inherit pkgs self;
+            };
+
+            # Jailed OpenCode serve daemon wiring test. Stubbed packages
+            # keep it hermetic; real-package behaviour is verified on-host.
+            opencode-serve-jail = import ./tests/opencode-serve-jail.nix {
               inherit pkgs self;
             };
           };

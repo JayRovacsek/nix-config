@@ -3,6 +3,7 @@
   imports = with self.nixosModules; [
     agenix
     alloy
+    anubis
     container-guest
     nix-topology
     time

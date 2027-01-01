@@ -118,10 +118,6 @@
           value = false;
         }
         {
-          name = "EnableIPV6";
-          value = true;
-        }
-        {
           name = "EnableSSDPTracing";
           value = false;
         }
@@ -129,10 +125,6 @@
         {
           name = "UDPSendCount";
           value = 2;
-        }
-        {
-          name = "UDPSendCount";
-          value = 100;
         }
         {
           name = "IgnoreVirtualInterfaces";
@@ -152,10 +144,6 @@
         }
         { name = "HDHomerunPortRange"; }
         { name = "PublishedServerUriBySubnet"; }
-        {
-          name = "IgnoreVirtualInterfaces";
-          value = false;
-        }
         {
           name = "AutoDiscoveryTracing";
           value = false;

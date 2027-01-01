@@ -80,7 +80,6 @@ in
         "sd_mod"
       ];
       kernelModules = [
-        "vfio_virqfd"
         "vfio_pci"
         "vfio_iommu_type1"
         "vfio"
@@ -89,7 +88,6 @@ in
 
     kernel.sysctl."vm.swappiness" = 1;
     kernelModules = [
-      "vfio_virqfd"
       "vfio_pci"
       "vfio_iommu_type1"
       "vfio"

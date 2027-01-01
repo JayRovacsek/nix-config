@@ -1,0 +1,2684 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "AI inference analytics for the halogen-flash-server service on missingno (Qwen4-35B-A3B on Strix Halo). Everything here is derived at query time from the systemd journal: serve_api logs one completion-summary line per finished request (`serve_api: mtp <tok> tok in <s>s = <t/s> t/s | <rounds> rounds, commit <c>/round | prompt <n> (<cached> cached, <p>%) ...`), alongside slot-contention notices, prompt-cache/KV-pool churn lines and uvicorn HTTP access lines. The journal reaches Loki via the alloy systemd-journal job (job=\"systemd-journal\", host label), so this board reads exclusively from the Loki datasource. Parsing caveats: (1) all regexes avoid backslash escapes because Loki string literals reject them (house rule, see nginx.json) — character classes like [|] [(] [)] [.] stand in; (2) no request or session identifier is logged and every client arrives over loopback with an ephemeral port, so exact stream/session concurrency is NOT derivable — the concurrency panel is a Little's-law estimate (arrival rate x mean generation time) and understates instantaneous concurrency during ramps; (3) completion summaries are emitted when a request FINISHES, so burst activity appears at its end; (4) cold prompts log `(N new)` instead of `(M cached, P%)` and contribute prompt tokens with zero cache credit, making the hit-share stat a conservative floor; (5) engine restarts show up as `pinning weights` startup banners — roughly one per fortnight at time of writing.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 1,
+      "panels": [],
+      "title": "Overview",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Completions in view: one per finished serve_api generation. Tracks the HTTP 200 access lines one-for-one apart from client aborts.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" [$__range]))",
+          "instant": true,
+          "legendFormat": "completions",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Completed requests",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Sum of generated (output) tokens across completions in view.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range]))",
+          "instant": true,
+          "legendFormat": "output tokens",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Output tokens",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Sum of prompt (input) tokens processed in view, cache-hit portion included. Agent sessions re-send huge prefixes; the disk prompt cache absorbs most of it.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range]))",
+          "instant": true,
+          "legendFormat": "prompt tokens",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Prompt tokens",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Aggregate decode throughput: sum of output tokens divided by sum of generation seconds across completions in view. Longer generations weigh more than in the per-request mean on the speed panel. Excludes prefill (see the prefill panel for ingest speed).",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) / sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[$__range]))",
+          "instant": true,
+          "legendFormat": "t/s",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Effective decode speed (t/s)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Token-weighted prompt-cache hit share: cached tokens over all prompt tokens in view. Cold-start requests log `(N new)` and contribute prompt tokens with zero cache credit, so this is a conservative floor.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red" },
+              { "color": "yellow", "value": 50 },
+              { "color": "green", "value": 80 }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "100 * sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"[(](?P<c>[0-9]+) cached\" | unwrap c | __error__=\"\")[$__range])) / sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range]))",
+          "instant": true,
+          "legendFormat": "hit share",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Prompt-cache hit share",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "HTTP 4xx/5xx responses on the API access lines in view. Zero is the expected steady state; anything sustained means clients are being rejected or erroring.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green" }, { "color": "red", "value": 1 }]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |~ `HTTP/[0-9.]+\" [45][0-9][0-9]` [$__range]))",
+          "instant": true,
+          "legendFormat": "errors",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "HTTP errors (4xx/5xx)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "id": 8,
+      "panels": [],
+      "title": "Throughput & speed",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Completions finishing per minute. Traffic is bursty (agent sessions), so expect zeros between bursts.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 35,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "reqmin"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 6 },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" [1m]))",
+          "legendFormat": "req/min",
+          "refId": "A"
+        }
+      ],
+      "title": "Requests per minute",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Output and prompt tokens per minute. The prompt line dwarfs output on cache-friendly agent traffic — the gap is what the disk KV cache is saving you from re-processing.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 6 },
+      "id": 10,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[1m]))",
+          "legendFormat": "output tok/min",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[1m]))",
+          "legendFormat": "prompt tok/min",
+          "refId": "B"
+        }
+      ],
+      "title": "Token throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Per-request decode speed (mean and p95 over trailing 10-minute windows). Single-user generations run ~90-190 t/s; shared slots and long contexts pull it down. Spikes to the right of a quiet stretch simply mean the first completion of a burst landed.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "t/s",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 6 },
+      "id": 11,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"s = (?P<t>[0-9.]+) t/s [|]\" | unwrap t | __error__=\"\")[10m])",
+          "legendFormat": "mean t/s",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "quantile_over_time(0.95, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"s = (?P<t>[0-9.]+) t/s [|]\" | unwrap t | __error__=\"\")[10m])",
+          "legendFormat": "p95 t/s",
+          "refId": "B"
+        }
+      ],
+      "title": "Decode speed (t/s)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "id": 12,
+      "panels": [],
+      "title": "Latency & speculative efficiency",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Wall-clock generation duration per completed request (p50/p95 over trailing 10-minute windows). Agent replies commonly run minutes; the p95 tracking the p50 upward usually means longer contexts, not slower tokens.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 15 },
+      "id": 13,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "quantile_over_time(0.5, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[10m])",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "quantile_over_time(0.95, ({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[10m])",
+          "legendFormat": "p95",
+          "refId": "B"
+        }
+      ],
+      "title": "Generation duration",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Mean prefill (prompt-ingest) speed over trailing 10-minute windows. Prefill is one to two orders of magnitude faster than decode (>1000 t/s typical). Gaps appear when completions log the cold `(N new)` variant, which carries no rate.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "t/s",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 15 },
+      "id": 14,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prefill [0-9.]+s = (?P<pt>[0-9.]+) t/s\" | unwrap pt | __error__=\"\")[10m])",
+          "legendFormat": "mean prefill t/s",
+          "refId": "A"
+        }
+      ],
+      "title": "Prefill speed (t/s)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "MTP (multi-token prediction) commit rate: drafted tokens actually accepted per speculative-decoding round, mean over trailing 10-minute windows. Higher is better draft hit-rate; ~2 means each round commits about two tokens. A sagging line usually precedes a decode-speed dip.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "tok/round",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 15 },
+      "id": 15,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"commit (?P<c>[0-9.]+)/round\" | unwrap c | __error__=\"\")[10m])",
+          "legendFormat": "commit tok/round",
+          "refId": "A"
+        }
+      ],
+      "title": "MTP commit rate",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 },
+      "id": 16,
+      "panels": [],
+      "title": "Concurrency & saturation",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Little's-law estimate of concurrently generating streams: arrivals per second (completions over the last 5 minutes, divided by 300) times the mean generation duration over the last hour. METHODOLOGY LIMITS: the journal carries no request/session id and every client is loopback with an ephemeral port, so true per-session concurrency is not derivable from logs as they stand; this estimate also understates concurrency during ramps because completions are only logged when a request FINISHES. Treat it as an order-of-magnitude signal — the slots-busy and queue-wait panels are the ground truth when they fire. Adding a request id (or SSE stream marker) to serve_api logging would enable exact stream counting.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "streams",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 24 },
+      "id": 17,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "(sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" [5m])) / 300) * avg(avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \" in (?P<d>[0-9.]+)s =\" | unwrap d | __error__=\"\")[1h]))",
+          "legendFormat": "est. concurrent streams",
+          "refId": "A"
+        }
+      ],
+      "title": "Estimated concurrent streams",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Peak KV slots busy at the moment a request queued (trailing 10-minute max). serve_api only emits these lines when a request WAITED for a slot, so an empty graph means no contention, not zero load. 3 of 3 = all slots busy (HALOGEN_KV_SLOTS=3); sustained red means the box is saturated and queue waits will climb.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "slots",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "mappings": [],
+          "max": 3,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green" },
+              { "color": "yellow", "value": 2 },
+              { "color": "red", "value": 3 }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 24 },
+      "id": 18,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "max_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"slot(s) busy\" | regexp \"(?P<b>[0-9]+) of [0-9]+ slot[(]s[)] busy\" | unwrap b | __error__=\"\")[10m])",
+          "legendFormat": "peak slots busy",
+          "refId": "A"
+        }
+      ],
+      "title": "Slots busy at queue time",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "How long requests waited for a free KV slot (mean and max over trailing 10-minute windows). Waits above ~30 s indicate the concurrency ceiling (3 slots) is the bottleneck rather than raw token speed.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
+      "id": 19,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"has waited\" | regexp \"waited (?P<w>[0-9]+) s for a slot\" | unwrap w | __error__=\"\")[10m])",
+          "legendFormat": "mean wait",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "max_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"has waited\" | regexp \"waited (?P<w>[0-9]+) s for a slot\" | unwrap w | __error__=\"\")[10m])",
+          "legendFormat": "max wait",
+          "refId": "B"
+        }
+      ],
+      "title": "Queue wait for a slot",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 },
+      "id": 20,
+      "panels": [],
+      "title": "Capacity & cache hygiene",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "KV pool utilisation (mean and max over trailing 10-minute windows), snapshotted at each completion (`pool <used>/<total> <pct>%`). Running near-full is NORMAL and intended — the pool exists to be occupied; sustained ~100% together with rising evictions/reshuffles (next panels) is the thrash signature.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green" },
+              { "color": "yellow", "value": 95 },
+              { "color": "red", "value": 99 }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 33 },
+      "id": 21,
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "avg_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"pool [0-9]+/[0-9]+ (?P<u>[0-9.]+)%\" | unwrap u | __error__=\"\")[10m])",
+          "legendFormat": "mean %",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "max_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"pool [0-9]+/[0-9]+ (?P<u>[0-9.]+)%\" | unwrap u | __error__=\"\")[10m])",
+          "legendFormat": "max %",
+          "refId": "B"
+        }
+      ],
+      "title": "KV pool utilisation",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Completions per 5 minutes whose requested max_tokens was clamped down to the server cap (HALOGEN_MAX_TOKENS_DEFAULT / hard cap 65536). Each clamp risks a reply truncating mid-generation; a steady nonzero line means clients should raise their max_tokens or the cap should move.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 35,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green" }, { "color": "orange", "value": 1 }]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 33 },
+      "id": 22,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"max_tokens clamped\" [5m]))",
+          "legendFormat": "clamped / 5m",
+          "refId": "A"
+        }
+      ],
+      "title": "Requests clamped at max_tokens",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Cache-churn indicators per 5 minutes: prompt-cache LRU evictions (21-entry cap forcing forgotten leaves) and KV-pool region reshuffles (`kv pool: ... moved ...`). Both climbing together with pool utilisation pinned near 100% is the thrash signature of over-long agent sessions.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 35,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green" }] },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 33 },
+      "id": 23,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"prompt cache:\" |= \"forgot\" [5m]))",
+          "legendFormat": "prompt-cache evictions / 5m",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"kv pool:\" |~ \"moved\" [5m]))",
+          "legendFormat": "KV pool reshuffles / 5m",
+          "refId": "B"
+        }
+      ],
+      "title": "Cache & pool churn",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 },
+      "id": 24,
+      "panels": [],
+      "title": "Recent activity",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Latest completions with the summary line reformatted from its extracted fields: output tokens, generation seconds, decode t/s, prompt tokens, cache-hit tokens and share, MTP commit rate. Newest first.",
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 42 },
+      "id": 25,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "{host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<out_tok>[0-9]+) tok in (?P<gen_s>[0-9.]+)s = (?P<decode_tps>[0-9.]+) t/s [|] (?P<rounds>[0-9]+) rounds, commit (?P<commit>[0-9.]+)/round [|] prompt (?P<prompt_tok>[0-9]+)( [(](?P<cached_tok>[0-9]+) cached, (?P<hit_pct>[0-9.]+)%[)]| [(](?P<new_tok>[0-9]+) new[)])\" | line_format \"{{.out_tok}} tok in {{.gen_s}}s @ {{.decode_tps}} t/s | prompt {{.prompt_tok}} tok, cached {{.cached_tok}} ({{.hit_pct}}%) | commit {{.commit}}/round\"",
+          "refId": "A"
+        }
+      ],
+      "title": "Recent completions (parsed)",
+      "type": "logs"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "description": "Raw journal feed for the unit — startup banners, slot waits, cache decisions and engine diagnostics that the parsed panels above do not cover. Volume is modest (~12k lines per fortnight at time of writing).",
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 52 },
+      "id": 26,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+          "editorMode": "code",
+          "expr": "{host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"}",
+          "refId": "A"
+        }
+      ],
+      "title": "Full journal feed",
+      "type": "logs"
+    },
+    {
+      "id": 27,
+
+      "type": "row",
+
+      "title": "Commercial-API cost equivalence",
+
+      "collapsed": false,
+
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 60 },
+
+      "panels": []
+    },
+    {
+      "id": 28,
+
+      "type": "barchart",
+
+      "title": "Commercial-API list-price bands by family (frozen deciles)",
+
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+      "description": "What you are seeing: a horizontal bar per vendor family plotting the frozen commercial-API LIST-PRICE BANDS — cheapest-decile (budget, green) against most-expensive-decile (premium, amber/red) blended cost-per-million-tokens — for the text-output dialogue models that sat on the OpenRouter catalogue on 2026-12-30 (source https://openrouter.ai/api/v1/models; USD only). Every rate multiplies by the usd_scale textbox variable (default 1 = USD; enter 1.5 for an AUD-equivalent eyeball view — display scaling only, the frozen snapshot is never edited). Eligibility: dialogue models whose OUTPUT modality includes text, listed within the last 6 calendar months (≤6 months) of this snapshot date, excluding free tiers and ':tagged' serving variants outright. Prompt tokens are charged at the FULL input rate for every vendor alike — no cache-discount modelling — keeping families comparable. Meta/Llama appear here nowhere by design: no Meta model qualified inside the window when this methodology was locked (2026-12-30). Method: equal-weight blended-rank deciles — each model's blended rate is rho×input + (1−rho)×output at the MEASURED prompt share rho=0.9900 (agent traffic is overwhelmingly prompt-heavy, hence ~0.99); the p10/p90 edges freeze real sellable SKU pairs, interpolating between the two bracketing models at the disclosed fraction (recorded beside each edge, with floor/ceil SKU identities, in halogen-flash.pricing.json). Legend labels carry the floor SKU anchoring each edge. Per-family enumeration (frozen USD rates):\nGoogle: n=14 models; budget edge google/gemini-3.5-flash-lite[→google/gemini-3.6-flash@0.30] at $0.435/Mtok in, $2.88/Mtok out; premium edge google/gemini-4-neon[→google/gemini-4-argon@0.70] at $3.7/Mtok in, $18.5/Mtok out\nAnthropic: n=12 models; budget edge anthropic/claude-sonnet-5[→anthropic/claude-sonnet-5.5@0.10] at $2/Mtok in, $10/Mtok out; premium edge anthropic/claude-fable-5.1[→anthropic/claude-mythos-5@0.90] at $10/Mtok in, $50/Mtok out\nOpenAI: n=23 models; budget edge openai/gpt-5.6-luna[→openai/gpt-5.6-luna-pro@0.20] at $0.2/Mtok in, $1.2/Mtok out; premium edge openai/gpt-6-astra[→openai/gpt-6-astra-pro@0.80] at $10/Mtok in, $50/Mtok out\nMistral: n=4 models; budget edge mistralai/mistral-5-nano[→mistralai/mistral-5-flash@0.30] at $0.0546/Mtok in, $0.156/Mtok out; premium edge mistralai/mistral-large-4-0[→mistralai/pixtral-large-2502@0.70] at $1.61/Mtok in, $4.83/Mtok out\nDeepSeek: n=6 models; budget edge deepseek/deepseek-v4.1-flash-1017[→deepseek/deepseek-v4-flash-0731@0.50] at $0.05/Mtok in, $0.24/Mtok out; premium edge deepseek/deepseek-v4-flash-vision-exp[→deepseek/deepseek-v4-pro-0813@0.50] at $0.768/Mtok in, $2.3/Mtok out\nMoonshot/Kimi: n=3 models; budget edge moonshotai/kimi-k3.2-flash[→moonshotai/kimi-k3@0.20] at $0.278/Mtok in, $4.14/Mtok out; premium edge moonshotai/kimi-k3[→moonshotai/kimi-k3.1-pro@0.80] at $0.278/Mtok in, $9.58/Mtok out\nZ.AI/GLM: n=6 models; budget edge z-ai/glm-5.3-flash[→z-ai/glm-5.3@0.50] at $0.0762/Mtok in, $0.902/Mtok out; premium edge z-ai/glm-5.4[→z-ai/glm-5.3-prime@0.50] at $1.54/Mtok in, $4.84/Mtok out\nCaveat: the decile edges BOUND TIER REGIONS of each distribution, not simultaneously-purchasable bundles — a budget bar quotes one end region's blended price, likewise the premium bar at the other end; read them as 'where this family clusters cheap/dear', not a shopping basket.",
+
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+
+          "custom": {
+            "axisBorderShow": false,
+
+            "axisLabel": "",
+
+            "axisPlacement": "auto",
+
+            "fillOpacity": 70,
+
+            "gradientMode": "none",
+
+            "lineWidth": 1,
+
+            "spanNulls": false
+          },
+
+          "decimals": 2,
+
+          "mappings": [],
+
+          "min": 0,
+
+          "noValue": "0",
+
+          "thresholds": {
+            "mode": "absolute",
+
+            "steps": [{ "color": "green", "value": null }]
+          },
+
+          "unit": "currencyUSD"
+        },
+
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": "/.*budget.*/" },
+
+            "properties": [
+              {
+                "id": "color",
+
+                "value": { "mode": "fixed", "fixedColor": "green" }
+              }
+            ]
+          },
+
+          {
+            "matcher": { "id": "byRegexp", "options": "/.*premium.*/" },
+
+            "properties": [
+              {
+                "id": "color",
+
+                "value": { "mode": "fixed", "fixedColor": "red" }
+              }
+            ]
+          }
+        ]
+      },
+
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 61 },
+
+      "options": {
+        "legend": {
+          "calcs": [],
+
+          "displayMode": "list",
+
+          "placement": "bottom",
+
+          "showLegend": true
+        },
+
+        "orientation": "horizontal",
+
+        "showValue": "always",
+
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.435000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.875000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Google — budget decile (google/gemini-3.5-flash-lite)",
+
+          "range": false,
+
+          "refId": "A"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 3.700000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 18.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Google — premium decile (google/gemini-4-neon)",
+
+          "range": false,
+
+          "refId": "B"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Anthropic — budget decile (anthropic/claude-sonnet-5)",
+
+          "range": false,
+
+          "refId": "C"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Anthropic — premium decile (anthropic/claude-fable-5.1)",
+
+          "range": false,
+
+          "refId": "D"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "OpenAI — budget decile (openai/gpt-5.6-luna)",
+
+          "range": false,
+
+          "refId": "E"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "OpenAI — premium decile (openai/gpt-6-astra)",
+
+          "range": false,
+
+          "refId": "F"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.054600) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.156000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Mistral — budget decile (mistralai/mistral-5-nano)",
+
+          "range": false,
+
+          "refId": "G"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.610000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.830000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Mistral — premium decile (mistralai/mistral-large-4-0)",
+
+          "range": false,
+
+          "refId": "H"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.050000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.240000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "DeepSeek — budget decile (deepseek/deepseek-v4.1-flash-1017)",
+
+          "range": false,
+
+          "refId": "I"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.767800) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.303400)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "DeepSeek — premium decile (deepseek/deepseek-v4-flash-vision-exp)",
+
+          "range": false,
+
+          "refId": "J"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.278400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.140000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Moonshot/Kimi — budget decile (moonshotai/kimi-k3.2-flash)",
+
+          "range": false,
+
+          "refId": "K"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.278400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.580000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Moonshot/Kimi — premium decile (moonshotai/kimi-k3)",
+
+          "range": false,
+
+          "refId": "L"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.076200) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.902000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Z.AI/GLM — budget decile (z-ai/glm-5.3-flash)",
+
+          "range": false,
+
+          "refId": "M"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.540000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.840000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "Z.AI/GLM — premium decile (z-ai/glm-5.4)",
+
+          "range": false,
+
+          "refId": "N"
+        }
+      ]
+    },
+    {
+      "id": 29,
+
+      "type": "barchart",
+
+      "title": "Model price spectrum (all eligible models)",
+
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+      "description": "Every bar is one ELIGIBLE MODEL priced at its frozen snapshot rates (2026-12-30, source https://openrouter.ai/api/v1/models) multiplied by the dashboard window's observed prompt and output token sums, then rescaled by the usd_scale textbox variable (default 1 = USD; display-only). Colour runs green = CHEAPEST through yellow to RED = PRICIEST, ranked by blended $/million-token at prompt share rho=0.9900; position and hue BOTH encode price rank, never the picked time window — swapping $__range stretches dollar lengths proportionally across every bar while RELATIVE ORDER stays invariant. Honest-skew note: API prices span orders of magnitude, so on this LINEAR scale the visual field is dominated by premium models and bargain bins cluster near zero (that clustering is truthful, not a rendering bug); the log-alternative was rejected because compressing axes would understate genuine cost deltas. Full model list, per-model frozen pin/pout rates and listing ages live in halogen-flash.pricing.json; eligibility (text output, ≤6 months listed, free tiers and ':tagged' variants excluded) mirrors the decile panel above, and prompt tokens bill at the FULL input rate for cross-vendor comparability.",
+
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "continuous-GrYlRd" },
+
+          "custom": {
+            "axisBorderShow": false,
+
+            "axisLabel": "",
+
+            "axisPlacement": "auto",
+
+            "fillOpacity": 70,
+
+            "gradientMode": "none",
+
+            "lineWidth": 1,
+
+            "scaleDistribution": { "type": "linear" },
+
+            "spanNulls": false
+          },
+
+          "decimals": 2,
+
+          "mappings": [],
+
+          "min": 0,
+
+          "noValue": "0",
+
+          "thresholds": {
+            "mode": "absolute",
+
+            "steps": [{ "color": "green", "value": null }]
+          },
+
+          "unit": "currencyUSD"
+        },
+
+        "overrides": []
+      },
+
+      "gridPos": { "h": 24, "w": 24, "x": 0, "y": 70 },
+
+      "options": {
+        "legend": {
+          "calcs": [],
+
+          "displayMode": "list",
+
+          "placement": "bottom",
+
+          "showLegend": true
+        },
+
+        "orientation": "horizontal",
+
+        "showValue": "always",
+
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 40.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 200.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.2-cyber",
+
+          "range": false,
+
+          "refId": "O"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 12.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 75.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-5.6-cyber",
+
+          "range": false,
+
+          "refId": "P"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-fable-5.1",
+
+          "range": false,
+
+          "refId": "Q"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-mythos-5",
+
+          "range": false,
+
+          "refId": "R"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-mythos-5.1",
+
+          "range": false,
+
+          "refId": "S"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6-astra",
+
+          "range": false,
+
+          "refId": "T"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 10.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 50.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6-astra-pro",
+
+          "range": false,
+
+          "refId": "U"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-fable-5.2",
+
+          "range": false,
+
+          "refId": "V"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-mythos-5.2",
+
+          "range": false,
+
+          "refId": "W"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.2-astra",
+
+          "range": false,
+
+          "refId": "X"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.2-astra-pro",
+
+          "range": false,
+
+          "refId": "Y"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 8.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 40.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.3-astra",
+
+          "range": false,
+
+          "refId": "Z"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 33.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-5.6-sol",
+
+          "range": false,
+
+          "refId": "AA"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 30.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-5.6-sol-pro",
+
+          "range": false,
+
+          "refId": "AB"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 5.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 25.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-opus-5",
+
+          "range": false,
+
+          "refId": "AC"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-4-argon",
+
+          "range": false,
+
+          "refId": "AD"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-4-carbon",
+
+          "range": false,
+
+          "refId": "AE"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-opus-5.5",
+
+          "range": false,
+
+          "refId": "AF"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 4.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 20.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-opus-5.6",
+
+          "range": false,
+
+          "refId": "AG"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 3.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 15.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-4-neon",
+
+          "range": false,
+
+          "refId": "AH"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 12.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-5.6-terra",
+
+          "range": false,
+
+          "refId": "AI"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 12.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-5.6-terra-pro",
+
+          "range": false,
+
+          "refId": "AJ"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-sonnet-5",
+
+          "range": false,
+
+          "refId": "AK"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-sonnet-5.5",
+
+          "range": false,
+
+          "refId": "AL"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-sonnet-5.6",
+
+          "range": false,
+
+          "refId": "AM"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6-sol",
+
+          "range": false,
+
+          "refId": "AN"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6-sol-pro",
+
+          "range": false,
+
+          "refId": "AO"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.1-sol",
+
+          "range": false,
+
+          "refId": "AP"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.1-sol-pro",
+
+          "range": false,
+
+          "refId": "AQ"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.2-sol",
+
+          "range": false,
+
+          "refId": "AR"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 10.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.2-sol-pro",
+
+          "range": false,
+
+          "refId": "AS"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 2.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 6.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "mistralai/pixtral-large-2502",
+
+          "range": false,
+
+          "refId": "AT"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.680000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.280000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "z-ai/glm-5.3-prime",
+
+          "range": false,
+
+          "refId": "AU"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-omni-1.1-flash",
+
+          "range": false,
+
+          "refId": "AV"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 9.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-omni-1.2-flash",
+
+          "range": false,
+
+          "refId": "AW"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-4-hydrogen",
+
+          "range": false,
+
+          "refId": "AX"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-helium",
+
+          "range": false,
+
+          "refId": "AY"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-nano-banana-2.1",
+
+          "range": false,
+
+          "refId": "AZ"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.500000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 7.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-nano-banana-3",
+
+          "range": false,
+
+          "refId": "BA"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.400000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.400000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "z-ai/glm-5.4",
+
+          "range": false,
+
+          "refId": "BB"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.320000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.960000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "deepseek/deepseek-v4-pro-0813",
+
+          "range": false,
+
+          "refId": "BC"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.1-terra",
+
+          "range": false,
+
+          "refId": "BD"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 1.000000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 5.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6.1-terra-pro",
+
+          "range": false,
+
+          "refId": "BE"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.825000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 4.125000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-3.8-flash",
+
+          "range": false,
+
+          "refId": "BF"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.750000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.750000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-3.6-flash",
+
+          "range": false,
+
+          "refId": "BG"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.750000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 3.750000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-3.7-flash",
+
+          "range": false,
+
+          "refId": "BH"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.700000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.100000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "mistralai/mistral-large-4-0",
+
+          "range": false,
+
+          "refId": "BI"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.370000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.250000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "z-ai/glm-5.3-flashx",
+
+          "range": false,
+
+          "refId": "BJ"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.370000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.250000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "z-ai/glm-5.3-flashx-legal",
+
+          "range": false,
+
+          "refId": "BK"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 8.000000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "moonshotai/kimi-k3.1-pro",
+
+          "range": false,
+
+          "refId": "BL"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.192000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 15.900000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "moonshotai/kimi-k3",
+
+          "range": false,
+
+          "refId": "BM"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 2.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-3.5-flash-lite",
+
+          "range": false,
+
+          "refId": "BN"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.300000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "moonshotai/kimi-k3.2-flash",
+
+          "range": false,
+
+          "refId": "BO"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.250000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "google/gemini-3.1-flash-lite-image",
+
+          "range": false,
+
+          "refId": "BP"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.215600) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.646800)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "deepseek/deepseek-v4-flash-vision-exp",
+
+          "range": false,
+
+          "refId": "BQ"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-5.6-luna",
+
+          "range": false,
+
+          "refId": "BR"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.200000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.200000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-5.6-luna-pro",
+
+          "range": false,
+
+          "refId": "BS"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.150000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.600000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "deepseek/deepseek-v4.1-flash-1214",
+
+          "range": false,
+
+          "refId": "BT"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.130000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.590000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "deepseek/deepseek-v4.1-flash",
+
+          "range": false,
+
+          "refId": "BU"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "anthropic/claude-haiku-5.5",
+
+          "range": false,
+
+          "refId": "BV"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6-luna",
+
+          "range": false,
+
+          "refId": "BW"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.100000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.500000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "openai/gpt-6-luna-pro",
+
+          "range": false,
+
+          "refId": "BX"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.077400) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 1.554000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "z-ai/glm-5.3",
+
+          "range": false,
+
+          "refId": "BY"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.084000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.240000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "mistralai/mistral-5-flash",
+
+          "range": false,
+
+          "refId": "BZ"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.075000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.250000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "z-ai/glm-5.3-flash",
+
+          "range": false,
+
+          "refId": "CA"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.060000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.180000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "deepseek/deepseek-v4-flash-0731",
+
+          "range": false,
+
+          "refId": "CB"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.042000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.120000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "mistralai/mistral-5-nano",
+
+          "range": false,
+
+          "refId": "CC"
+        },
+
+        {
+          "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+
+          "editorMode": "code",
+
+          "expr": "((sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"prompt (?P<p>[0-9]+)\" | unwrap p | __error__=\"\")[$__range])) * 0.040000) + (sum(sum_over_time(({host=~\"$host\", systemd_unit=\"halogen-flash-server.service\"} |= \"serve_api: mtp \" | regexp \"mtp (?P<o>[0-9]+) tok\" | unwrap o | __error__=\"\")[$__range])) * 0.300000)) / 1000000 * (${usd_scale})",
+
+          "instant": true,
+
+          "legendFormat": "deepseek/deepseek-v4.1-flash-1017",
+
+          "range": false,
+
+          "refId": "CD"
+        }
+      ]
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": ["ai", "inference", "loki", "halogen-flash"],
+  "templating": {
+    "list": [
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        },
+        "datasource": {
+          "type": "loki",
+          "uid": "P8E80F9AEF21F6940"
+        },
+        "hide": 0,
+        "includeAll": true,
+        "label": "Host",
+        "multi": true,
+        "name": "host",
+        "options": [],
+        "query": "label_values({systemd_unit=\"halogen-flash-server.service\"}, host)",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "name": "usd_scale",
+
+        "label": "Display scale (1 = USD)",
+
+        "type": "textbox",
+
+        "query": "",
+
+        "current": { "text": "1", "selected": true, "value": "1" },
+
+        "options": [],
+
+        "hide": 0,
+
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "1d"
+    ]
+  },
+  "timezone": "browser",
+  "title": "AI Inference (halogen-flash)",
+  "uid": "halogen-flash",
+  "version": 1,
+  "weekStart": ""
+}
