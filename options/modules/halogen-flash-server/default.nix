@@ -1,22 +1,7 @@
-# Declarative management of halogen-flash-server, the Qwen-family inference
-# server for AMD Strix Halo: the engine is picked from the .hgn checkpoint
-# it serves (Qwen3.8-Flash-Next by default; Qwen3.8-27B since 0.21.0 and
-# Qwen4-35B-A3B since 0.22.0 by naming theirs). Two runtimes are
-# supported: "oci" runs the pinned upstream image through
-# virtualisation.oci-containers on the podman backend (the declarative
-# migration of the loose docker-compose.yml), and "package" runs a
-# nix-built halogen-flash-server binary directly via systemd. The module
-# is self-sufficient: the oci runtime enables rootful
-# podman itself and does not touch virtualisation.docker. Following the repo
-# dragonwilds-server split, this options file holds both the declarations and
-# the implementation; ../../modules/halogen-flash-server merely imports it
-# and enables it.
-#
-# Upstream reference example (structure/idioms):
-#   https://github.com/ruebenramirez/systems/blob/69c57554d15e3a8df42c7e89c196e76ad40c1975/nix/machines/fwai0/services/halogen-flash-server.nix
-#
-# Rationale: manage the server declaratively via NixOS rather than an
-# ad-hoc compose file (supply-chain documentation per repo policy).
+# Declarative management of the halogen-flash-server Qwen-family inference
+# server (Strix Halo): "oci" runs the pinned upstream image via
+# virtualisation.oci-containers/podman, "package" runs a nix-built binary
+# via systemd. Self-sufficient: the oci runtime enables rootful podman.
 {
   config,
   lib,
@@ -27,19 +12,11 @@
 let
   cfg = config.services.halogen-flash-server;
 
-  # The oci runtime mounts modelDir/cacheDir at fixed in-container paths and
-  # publishes the API on containerPort (mapped to hostAddress:hostPort); the
-  # package runtime runs the binary on the host, so the same values are
-  # referenced directly.
   modelsPrefix = if cfg.runtime == "oci" then "/models" else cfg.modelDir;
   cachePrefix = if cfg.runtime == "oci" then "/cache" else cfg.cacheDir;
   apiPort = if cfg.runtime == "oci" then cfg.containerPort else cfg.hostPort;
 
-  # The XRT tree the NPU sidecar expects: a store path when npu.xrtPackage is
-  # set (e.g. this flake's vendored xrt-amdxdna), otherwise the host directory
-  # named by npu.xrtDir. Used for XILINX_XRT (both runtimes) and, on oci, the
-  # read-only volume mount. The package runtime no longer needs a tmpfiles
-  # symlink: its entrypoint already rewrites /opt/xilinx/xrt to the store path.
+  # Store path or host directory feeding XILINX_XRT and the oci ro-mount.
   xrtSource =
     if cfg.npu.xrtPackage != null then "${cfg.npu.xrtPackage}/opt/xilinx/xrt" else cfg.npu.xrtDir;
 
@@ -61,58 +38,34 @@ let
     # decoding at 8k-30k) — a quality/speed trade for the longer window.
     HALOGEN_CTX = "524288";
     HALOGEN_ROPE_YARN = "2";
-    # The KV pool is the memory knob. At bf16 it costs ~29.5 KiB/position,
-    # so the 786,432-position baseline is ~22 GiB and holds one full-length
-    # request (524,288 prompt + 65,536 output = 589,824) with 196,608
-    # positions spare. A larger pool leaves less host RAM for the n-gram
-    # lookup table's page cache; the docs warn of minutes-long stalls below
-    # ~10 GiB left. HALOGEN_KV_POOL_FIT (default on) lowers it further if
-    # the device budget cannot hold it. This is a conservative baseline:
-    # host deployments routinely override it through extraEnvironment, which
-    # is merged OVER these defaults (later wins), so a stray value here
-    # cannot shadow a host's choice. missingno's Qwen4 host pairs
-    # HALOGEN_KV8=1 (~14.8 KiB/position) with 1,179,648 positions: ~16.5
-    # GiB — about 25% BELOW this bf16 baseline's ~22 GiB, while admitting
-    # TWO full-length conversations (1,179,648 = 2 x 589,824) instead of
-    # about 1.3.
+    # The KV pool is the memory knob: ~29.5 KiB/position at bf16, so 786,432
+    # positions ≈ 22 GiB holds one full-length request (524,288 + 65,536) with
+    # spare. Too little headroom starves the n-gram page cache and stalls
+    # requests; HALOGEN_KV_POOL_FIT lowers the pool to fit. Hosts may override
+    # freely: extraEnvironment merges OVER these defaults (later wins), so
+    # nothing here can shadow a host's choice. See KV_POOL_POSITIONS hosts' notes.
     HALOGEN_KV_POOL_POSITIONS = "786432";
     HALOGEN_REASONING_EFFORT = "low"; # unset == the template's xhigh
     HALOGEN_MAX_TOKENS_DEFAULT = "32768"; # budget when a request sends none (hard cap 65536)
     HALOGEN_CACHE_DIR = cachePrefix;
     HALOGEN_CACHE_DISK_GIB = "64";
     HALOGEN_CACHE_PRUNE_OLD = "1"; # else every upgrade leaves a 30-60 GB subtree behind
-    # Codified from checkpointFile: the oci runtime mounts modelDir read-only
-    # at /models, so the file name interpolates under that prefix; the package
-    # runtime reads it from modelDir directly. Set explicitly rather than left
-    # to the engine's default so it can never drift from the artefact the
-    # validation units gate on. The engine also AUTO-DISCOVERS companion
-    # drafting heads beside the checkpoint, but WHICH head engages by
-    # default varies per checkpoint family — pull accordingly, or a
-    # 305-510 MB download may sit idle: on the 4-bit ht4 tree the draft head
-    # has been the default since 0.23.13, and the mixed block drafter
-    # qwen4-35b-a3b-dflash2-mixed.hgn (305 MB) engages only with
-    # HALOGEN_DRAFTER=block; on the 5-bit ht5 tree the block drafter
-    # qwen4-35b-a3b-dflash2-ht5-mixed.hgn (305 MB) IS the default since
-    # 0.24.0 (HALOGEN_DRAFTER=mtp opts back to the draft head). The older
-    # Qwen4 drafter-v2 head (0.22.4) is superseded by both. Absence of any
-    # companion degrades drafting gracefully to the previous release's
-    # speed rather than failing, and no flag names the files, so the package
-    # runtime (which sets no HALOGEN_DOWNLOAD) relies on the operator
-    # having pulled the whole repo or the companions that matter for its
-    # checkpoint — see the modules/ host notes.
+    # HALOGEN_CHECKPOINT mirrors the validated artefact, so it can never drift
+    # from the gated file. Companion drafting heads are auto-discovered beside
+    # it and NO flag names them — pull the whole repo, since the companions
+    # matter; otherwise 305-510 MB downloads sit idle. On ht5 the block drafter
+    # (qwen4-35b-a3b-dflash2-ht5-mixed.hgn) is the DEFAULT since 0.24.0
+    # (HALOGEN_DRAFTER=mtp opts back); on ht4 it requires HALOGEN_DRAFTER=block.
+    # Absence of a companion degrades gracefully to previous-release speed.
     HALOGEN_CHECKPOINT = "${modelsPrefix}/${cfg.checkpointFile}";
   }
   // lib.optionalAttrs cfg.enableVision {
-    # Path form of the flag (the engine also accepts `1` to auto-discover the
-    # file beside the checkpoint); interpolated so it can never drift from the
-    # validated artefact.
+    # Path form, interpolated so it can never drift from the validated artefact.
     HALOGEN_VISION_TOWER = "${modelsPrefix}/${cfg.visionFile}";
   }
   // lib.optionalAttrs cfg.npu.enable {
-    # The entrypoint reads the sidecar's model list from HALOGEN_NPU_MODELS
-    # and looks for the files under _hg_npu_dir (its own default is
-    # /models/npu, which only exists on the oci runtime). Setting the prefix
-    # explicitly covers both runtimes; on oci it matches the mount point.
+    # Entrypoint reads the sidecar list from HALOGEN_NPU_MODELS and locates
+    # files under _hg_npu_dir; set explicitly to mirror the tmpfiles tree.
     HALOGEN_NPU_MODELS = lib.concatStringsSep "," cfg.npu.models;
     _hg_npu_dir = "${modelsPrefix}/npu";
     # XRT's module_loader finds the shim and its driver plugins (including
@@ -125,21 +78,14 @@ let
     XILINX_XRT = if cfg.runtime == "oci" then "/opt/xilinx/xrt" else xrtSource;
   };
 
-  # Gates the server unit: catches empty/partial `hf download` results before
-  # the engine starts. Complements the service unit's AssertPathExists
-  # (existence only) by also failing on zero-byte artefacts and logging each
-  # file's size for the record. The vision file is validated only when
-  # enableVision is set — text-only hosts must not be blocked by it.
+  # Validates pinned artefacts before the engine starts: non-empty plus logged sizes.
   requiredArtefacts = [
     "${cfg.modelDir}/${cfg.checkpointFile}"
     "${cfg.modelDir}/${cfg.lookupTableFile}"
   ]
   ++ lib.optionals cfg.enableVision [ "${cfg.modelDir}/${cfg.visionFile}" ];
 
-  # The hint's exclude globs skip the stock repo's superseded w4b and
-  # experimental ht43 checkpoints (tens of GB each); they match nothing on
-  # derivative repos, which is harmless. Derivatives may also need companion
-  # files from a different repo — see modelRepo.
+  # Globs skip the stock repo's superseded/experimental trees; derivatives see modelRepo.
   validateScript = pkgs.writeShellScript "halogen-flash-server-validate" ''
     set -euo pipefail
     echo "halogen: pinned model revision: ${cfg.modelRevision}"
@@ -154,9 +100,7 @@ let
     done
   '';
 
-  # The unit the validate oneshot gates, per runtime: the podman backend
-  # prefixes container units with "podman-"; the package runtime's unit is
-  # the systemd service defined below.
+  # Unit gated by the validate oneshot, per runtime:
   serverUnit =
     if cfg.runtime == "oci" then
       "podman-halogen-flash-server.service"
@@ -164,10 +108,7 @@ let
       "halogen-flash-server.service";
 in
 {
-  # The reusable Strix Halo tuning baseline is imported unconditionally so its
-  # options are always declared; its config is gated by hardware.strix-halo
-  # .enable below (the module system forbids referencing config in imports,
-  # so a conditional import is not possible).
+  # Imported unconditionally (conditional imports may not reference config); gating happens below.
   imports = [ ../hardware/strix-halo ];
 
   options.services.halogen-flash-server = {
@@ -200,9 +141,6 @@ in
 
     version = lib.mkOption {
       type = lib.types.str;
-      # Pin exactly; never :latest. Follows the package's version so the
-      # image tag and the vendored package can never drift apart; override
-      # to pin the image to a different release.
       default = cfg.package.version;
       defaultText = lib.literalExpression "cfg.package.version";
       description = "Version of the halogen-flash-server container image (oci runtime only).";
@@ -397,24 +335,19 @@ in
         # env) unless opted out. mkDefault so a host can still flip it directly.
         hardware.strix-halo.enable = lib.mkDefault cfg.applyRecommendedSystemSettings;
 
-        # Codifies the blog's manual `mkdir -p` layout. NOTE: the cache dir must
-        # live on a real filesystem that supports direct I/O — a tmpfs or the
-        # container overlay is refused and the disk cache silently stays
-        # memory-only. tmpfiles therefore only creates the mountpoint dir; the
-        # real filesystem behind ${cfg.cacheDir} is a host-level concern.
+        # The cache dir must live on a real filesystem supporting direct I/O —
+        # a tmpfs or container overlay is refused and the disk cache silently
+        # stays memory-only; tmpfiles only creates the mountpoint dir.
         systemd.tmpfiles.rules = [
           "d ${cfg.modelDir} 0755 root root - -"
           "d ${cfg.cacheDir} 0755 root root - -"
         ]
-        # The NPU sidecar expects its converted models under
-        # ${modelDir}/npu (the oci runtime mounts that at /models/npu);
-        # create it so the tree can be populated without a manual mkdir.
+        # Create modelDir/npu so the NPU sidecar tree can be populated.
         ++ lib.optionals cfg.npu.enable [
           "d ${cfg.modelDir}/npu 0755 root root - -"
         ];
 
-        # Records the pinned HF revision so the model pull can be validated and
-        # reproduced (mirrors the upstream reference example).
+        # Records the pinned HF revision.
         environment.etc."halogen/model-revision".text = "${cfg.modelRevision}\n";
         # Keeps the `hf` downloader available for explicit, revision-pinned
         # re-pulls: hf download peonist-ai/halogen-qwen3.8-flash-next ...
@@ -449,10 +382,7 @@ in
           # reproducibility — it would append to the interpolated image below
           # (do not fabricate one — resolve it from the registry).
           image = "ghcr.io/peonist-ai/halogen-flash-server:${cfg.version}";
-          # Pulled in by podman.service at boot, so the container survives host
-          # reboots — this replaces the blog's manual halogen-stack.service
-          # oneshot (plain docker `restart: unless-stopped` did not: the engine
-          # exits rc=1 on takedown and docker treats it as stopped).
+          # Survives host reboots; the engine exits rc=1 on takedown, so restart unconditionally.
           autoStart = true;
           podman.sdnotify = "healthy";
           environment = defaultEnvironment // cfg.extraEnvironment;
@@ -473,8 +403,6 @@ in
             "${cfg.hostAddress}:${builtins.toString cfg.hostPort}:${builtins.toString cfg.containerPort}"
           ];
           extraOptions = [
-            # Lets a container that survived a unit restart be replaced instead
-            # of wedging the fixed container name.
             "--replace"
             "--ipc=host"
             # Locked weights; the mmap/lock fails without this.
@@ -484,16 +412,10 @@ in
             # the default seccomp profile.
             "--security-opt"
             "seccomp=unconfined"
-            # keep-groups is a Podman keyword: it inherits the host's
-            # supplementary groups (video/render) into the container. The
-            # numeric GIDs the compose file needed (39/105) were a Docker-only
-            # workaround — docker resolves group NAMES against the container's
-            # /etc/group, which has neither.
+            # inherit host video/render groups into the container
             "--group-add"
             "keep-groups"
-            # Readiness ("model is ready") is observed via GET /health; the
-            # healthcheck wires podman's sdnotify so the unit reports healthy
-            # (faithful to the upstream reference example).
+            # healthcheck observes GET /health and feeds podman sdnotify.
             "--health-cmd=/usr/local/bin/halogen-healthcheck auto"
             "--health-interval=30s"
             "--health-on-failure=kill"
@@ -503,18 +425,13 @@ in
           ];
         };
 
-        # The podman backend prefixes container units with "podman-".
         systemd.services.podman-halogen-flash-server = {
-          # Same artefact list the validate oneshot gates on (existence only;
-          # the oneshot adds the non-empty check).
           unitConfig.AssertPathExists = requiredArtefacts;
           unitConfig.RequiresMountsFor = [ cfg.modelDir ];
           serviceConfig = {
             LimitMEMLOCK = "infinity";
             RestartSec = "10s";
-            # Compose stop_grace_period: the disk cache writes each turn's rows
-            # behind the request, so give shutdown time to flush. mkForce because
-            # oci-containers sets TimeoutStopSec = 120 itself.
+            # flush disk-cache rows behind the request; mkForce: oci-containers sets 120.
             TimeoutStopSec = lib.mkForce "60s";
           };
         };
@@ -529,23 +446,17 @@ in
           # never pulled in at boot (the oci runtime gets its wantedBy from
           # the oci-containers module's autoStart instead).
           wantedBy = [ "multi-user.target" ];
-          # Same artefact list the validate oneshot gates on (existence only;
-          # the oneshot adds the non-empty check).
           unitConfig.AssertPathExists = requiredArtefacts;
           unitConfig.RequiresMountsFor = [ cfg.modelDir ];
           serviceConfig = {
-            # The wrapper defaults to mode "all" (engine + API).
             ExecStart = "${cfg.package}/bin/halogen-flash-server";
             Environment = lib.mapAttrsToList (k: v: "${k}=${v}") (defaultEnvironment // cfg.extraEnvironment);
-            # Locked weights; the mmap/lock fails without this (the 8 MiB
-            # systemd default is what forces manual `sudo` runs).
+            # Locked weights; the mmap/lock fails without this.
             LimitMEMLOCK = "infinity";
-            # The engine exits rc=1 on takedown, so restart unconditionally
-            # (plain docker `restart: unless-stopped` treated that as stopped).
+            # Exit code 1 on takedown: restart must be unconditional.
             Restart = "always";
             RestartSec = "10s";
-            # Compose stop_grace_period: the disk cache writes each turn's rows
-            # behind the request, so give shutdown time to flush.
+            # flush disk-cache rows behind the request
             TimeoutStopSec = "60s";
           };
         };
