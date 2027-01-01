@@ -445,6 +445,9 @@
                   "AX"
                   "FO"
                   "ags"
+                  # Grafana MCP tool name `analyze_loki_labels`, quoted
+                  # verbatim by the post-deploy-validation skill.
+                  "analyze"
                   "analyzer"
                   "Analyzers"
                   "authorization"
