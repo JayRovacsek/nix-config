@@ -1,9 +1,12 @@
-# Declarative management of halogen-flash-server, the Qwen3.8-Flash-Next
-# inference server for AMD Strix Halo. Two runtimes are supported: "oci"
-# runs the pinned upstream image through virtualisation.oci-containers on the
-# podman backend (the declarative migration of the loose docker-compose.yml),
-# and "package" runs a nix-built halogen-flash-server binary directly via
-# systemd. The module is self-sufficient: the oci runtime enables rootful
+# Declarative management of halogen-flash-server, the Qwen-family inference
+# server for AMD Strix Halo: the engine is picked from the .hgn checkpoint
+# it serves (Qwen3.8-Flash-Next by default; Qwen3.8-27B since 0.21.0 and
+# Qwen4-35B-A3B since 0.22.0 by naming theirs). Two runtimes are
+# supported: "oci" runs the pinned upstream image through
+# virtualisation.oci-containers on the podman backend (the declarative
+# migration of the loose docker-compose.yml), and "package" runs a
+# nix-built halogen-flash-server binary directly via systemd. The module
+# is self-sufficient: the oci runtime enables rootful
 # podman itself and does not touch virtualisation.docker. Following the repo
 # dragonwilds-server split, this options file holds both the declarations and
 # the implementation; ../../modules/halogen-flash-server merely imports it
@@ -42,7 +45,15 @@ let
 
   defaultEnvironment = {
     HALOGEN_API_PORT = builtins.toString apiPort;
-    HALOGEN_KV_SLOTS = "3"; # conversations generating at once (~115 MB each)
+    # Conversations generating at once. The engine's own default is 4, but
+    # Qwen4-35B-A3B serves 8 by default since 0.23.3 (the published images
+    # 0.23.0-0.23.2 lagged at 4); this pin historically held it at 3. A slot
+    # costs about 115 MB of host memory before 0.20.5 and about half that
+    # since, so 8 slots are cheap; full-length residency is bounded by
+    # KV_POOL_POSITIONS, not by the slot count (see the note there). Upstream
+    # documents raising it to 16 or 32 only with a correspondingly deeper
+    # pool — 8 suits the ~1.2M-position pools this module serves well.
+    HALOGEN_KV_SLOTS = "8";
     # 512k context window. Qwen4-35B-A3B's native context is 1M, but halogen's
     # docs require static YaRN for any context past 262,144 (the engine default);
     # factor 2 covers up to 262,144 x 2 = 524,288. YaRN rescales RoPE at every
@@ -50,12 +61,20 @@ let
     # decoding at 8k-30k) — a quality/speed trade for the longer window.
     HALOGEN_CTX = "524288";
     HALOGEN_ROPE_YARN = "2";
-    # The KV pool is the memory knob (~29.5 KiB/position). 786,432 positions
-    # (~34 GiB) holds one full-length request (524,288 prompt + 65,536 output =
-    # 589,824) with ~196k spare. A larger pool leaves less host RAM for the
-    # n-gram lookup table's page cache; the docs warn of minutes-long stalls
-    # below ~10 GiB left. HALOGEN_KV_POOL_FIT (default on) lowers it further
-    # if the device budget cannot hold it.
+    # The KV pool is the memory knob. At bf16 it costs ~29.5 KiB/position,
+    # so the 786,432-position baseline is ~22 GiB and holds one full-length
+    # request (524,288 prompt + 65,536 output = 589,824) with 196,608
+    # positions spare. A larger pool leaves less host RAM for the n-gram
+    # lookup table's page cache; the docs warn of minutes-long stalls below
+    # ~10 GiB left. HALOGEN_KV_POOL_FIT (default on) lowers it further if
+    # the device budget cannot hold it. This is a conservative baseline:
+    # host deployments routinely override it through extraEnvironment, which
+    # is merged OVER these defaults (later wins), so a stray value here
+    # cannot shadow a host's choice. missingno's Qwen4 host pairs
+    # HALOGEN_KV8=1 (~14.8 KiB/position) with 1,179,648 positions: ~16.5
+    # GiB — about 25% BELOW this bf16 baseline's ~22 GiB, while admitting
+    # TWO full-length conversations (1,179,648 = 2 x 589,824) instead of
+    # about 1.3.
     HALOGEN_KV_POOL_POSITIONS = "786432";
     HALOGEN_REASONING_EFFORT = "low"; # unset == the template's xhigh
     HALOGEN_MAX_TOKENS_DEFAULT = "32768"; # budget when a request sends none (hard cap 65536)
@@ -66,7 +85,21 @@ let
     # at /models, so the file name interpolates under that prefix; the package
     # runtime reads it from modelDir directly. Set explicitly rather than left
     # to the engine's default so it can never drift from the artefact the
-    # validation units gate on.
+    # validation units gate on. The engine also AUTO-DISCOVERS companion
+    # drafting heads beside the checkpoint, but WHICH head engages by
+    # default varies per checkpoint family — pull accordingly, or a
+    # 305-510 MB download may sit idle: on the 4-bit ht4 tree the draft head
+    # has been the default since 0.23.13, and the mixed block drafter
+    # qwen4-35b-a3b-dflash2-mixed.hgn (305 MB) engages only with
+    # HALOGEN_DRAFTER=block; on the 5-bit ht5 tree the block drafter
+    # qwen4-35b-a3b-dflash2-ht5-mixed.hgn (305 MB) IS the default since
+    # 0.24.0 (HALOGEN_DRAFTER=mtp opts back to the draft head). The older
+    # Qwen4 drafter-v2 head (0.22.4) is superseded by both. Absence of any
+    # companion degrades drafting gracefully to the previous release's
+    # speed rather than failing, and no flag names the files, so the package
+    # runtime (which sets no HALOGEN_DOWNLOAD) relies on the operator
+    # having pulled the whole repo or the companions that matter for its
+    # checkpoint — see the modules/ host notes.
     HALOGEN_CHECKPOINT = "${modelsPrefix}/${cfg.checkpointFile}";
   }
   // lib.optionalAttrs cfg.enableVision {
@@ -114,6 +147,7 @@ let
       if [ ! -s "$f" ]; then
         echo "halogen: missing or empty model artefact: $f" >&2
         echo "halogen: e.g. pull with: hf download ${cfg.modelRepo} --revision ${cfg.modelRevision} --local-dir ${cfg.modelDir} --exclude 'qwen38-flash-next-w4b*' --exclude '*ht43*'" >&2
+        echo "halogen: also pull any companion draft heads the model card names (the engine auto-discovers them beside the checkpoint). The exclude globs above suit the stock Flash-Next repo and match nothing on derivative repos — harmless there." >&2
         exit 1
       fi
       echo "halogen: $f is $(stat -c %s "$f") bytes"
@@ -192,7 +226,10 @@ in
       description = ''
         Pinned Hugging Face revision of modelRepo carrying the checkpoint and
         lookup table, recorded so the model pull can be validated and
-        reproduced.
+        reproduced. The revision must be a head of modelRepo ITSELF — the
+        stock default pairs with the stock Flash-Next repository, and a
+        deployment pointing at a derivative repository must pin that
+        repository's own revision.
       '';
     };
 
