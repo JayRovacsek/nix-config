@@ -360,6 +360,18 @@ in
       redis.enable = true;
     };
 
+    # The exporter defaults to redis://localhost:6379, but nixpkgs gives
+    # NAMED redis instances port = 0 (socket-only), so prometheus-redis-
+    # exporter could never connect and logged "Couldn't connect to redis"
+    # every 15 s for 30+ days — misread as a dead Redis while Nextcloud
+    # (wired to the unix socket by nixpkgs' configureRedis) stayed healthy.
+    # Open the loopback TCP listener (bind already defaults to 127.0.0.1,
+    # guest-local only); Nextcloud's config.php keeps using the socket, so
+    # the app side is untouched. The exporter-side alternative
+    # (-redis.addr=unix://…) was rejected: it needs the redis-exporter user
+    # in the nextcloud group or loosened socket perms.
+    redis.servers.nextcloud.port = 6379;
+
     redis.servers.nextcloud.settings = {
       maxmemory = "512m";
       maxmemory-policy = "volatile-lfu";
