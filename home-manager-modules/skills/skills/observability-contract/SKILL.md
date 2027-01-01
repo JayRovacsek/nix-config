@@ -6,10 +6,10 @@ description: Use when designing, authoring, or amending any NixOS module, host, 
 
 # Observability Contract
 
-Standing telemetry contract for this repository: satisfying it makes post-deploy
-health PROVABLE; failing it leaves validation VISIBLY BLIND, never silently green.
+This standing contract makes post-deploy health PROVABLE; breaches leave validation
+VISIBLY BLIND, never silently green.
 
-## The contract (answer all four at design time)
+## The contract
 
 1. **Identity record.** Declare the APPLICABLE records (address, port, subdomain,
    protocol — as relevant to the service) in `common/config.nix`, under
@@ -25,21 +25,24 @@ health PROVABLE; failing it leaves validation VISIBLY BLIND, never silently gree
 3. **Liveness indicator.** Every listener-bearing service must expose evidence
    ATTRIBUTABLE to that service's availability: a probe of its listener/endpoint, or
    a service-specific counter/series. Host-wide signals (node_exporter, telegraf
-   host metrics) serve only as context or as grounds for reduced confidence — never
-   alone certifying a specific service is alive; without attributable evidence,
-   record reduced confidence explicitly.
-4. **Health declaration.** Beside each module declare expected indicators — metrics
-   that must advance, error-rate invariants, functional counters — feeding the
-   post-deploy validation operation axis. The comment block sitting immediately
-   above the option/module stanza that defines a service associates with it. One
-   structured comment per service, one indicator per line, in the form:
+   host metrics) are context or reduced-confidence grounds only — never alone
+   certifying a specific service is alive; without attributable evidence, record it
+   via the `confidence: reduced` directive.
+4. **Health declaration.** Beside each module declare the expected indicators feeding
+   the post-deploy validation operation axis. A comment block sitting immediately
+   above the option/module stanza that defines a service associates with it; one
+   structured comment per service, one indicator per line:
    `# observability: <kind> "<identifier>" | expected: <advancing|present|quiet|alerting>`
-   kind ∈ {metric, log-stream, probe}; identifier is a SINGLE quoted token with no
-   spaces and no `|`. Example:
-   `# observability: probe "authelia-status" | expected: advancing`.
-   For a genuinely static stream `expected: present` means it exists and is not
-   stale within the window; numeric range thresholds belong to alert rules, not to
-   this declaration.
+   kind ∈ {metric, log-stream, probe}; identifier a single quoted token — no spaces,
+   no `|`. Pairs:
+   - metric: advancing (increases over the window) or present (series exists, not stale)
+   - log-stream: quiet (no matching error lines within threshold), alerting (expected
+     alarm lines appear when healthy), or present (stream receives lines)
+   - probe: present only — the probe SUCCEEDS throughout the window; a failed probe
+     is a validation finding, never a passing declaration.
+     Same block, non-indicator line: `# observability: confidence: reduced ("<reason>")`.
+     Example: `# observability: probe "nextcloud-status-php" | expected: present`.
+     Range thresholds live in alert rules, not this declaration.
 
 ## Design-time questions (ask before writing a module)
 
@@ -55,12 +58,11 @@ Only work REQUIRED to satisfy the contract for the module being changed (includi
 any alloy update it needs) rides the current pass. Pre-existing observability debt
 discovered while changing an unrelated module is NOT that work: report it as a gap —
 "contract gap — validation blindness" in the validate runbook (NOT a pass) — and
-OFFER the retro-fit flow, a small separately scoped lifecycle run (instrument →
-eval → build → deploy brief → validate it lights up). Retro-fit debt is NEVER
-bundled into an unrelated change.
+OFFER the retro-fit flow, a small separately scoped lifecycle run. Retro-fit debt
+is NEVER bundled into an unrelated change.
 
 ## Red flags — stop and rethink
 
 - Hardcoded IPs/ports anywhere in skills or scripts (derive from `common/config.nix`).
-- Claiming a service is healthy with no declared indicator behind the claim.
+- Declaring a service healthy with no declared indicator behind it.
 - "We'll add metrics later" with no retro-fit ticket offered.
