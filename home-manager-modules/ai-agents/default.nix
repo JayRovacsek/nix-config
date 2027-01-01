@@ -125,6 +125,7 @@ let
     // wshobsonAgents
     # Local
     // {
+      fleet-validator = ./agents/fleet-validator.md;
       nix-wizard = ./agents/nix-wizard.md;
       product-manager = ./agents/product-manager.md;
     };
