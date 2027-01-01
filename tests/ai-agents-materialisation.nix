@@ -149,7 +149,10 @@ let
   #     surfaces declared by options/home-manager-modules/skills.
   #
   # Package arguments resolve through the flake's own outputs; only eval-time
-  # derivation paths are needed for the wiring assertions.
+  # derivation paths are needed for the wiring assertions. The flake side
+  # resolves from committed git state while the module bodies themselves
+  # resolve from worktree-relative paths — run from a clean worktree at the
+  # committed HEAD for the strongest guarantee.
 
   realRepoFlake = builtins.getFlake "git+file:///home/jay/dev/personal/nix-config";
 
@@ -193,7 +196,11 @@ let
     && lib.all (a: a.assertion) realAiCfg.assertions;
 
   # Consumer-side stand-ins for the real skills module's assignments
-  # (claude-code/opencode .skills, pi home.file keys, assertions).
+  # (claude-code/opencode .skills, pi home.file keys, assertions). The
+  # options.* assignments deliberately stay as repeated dotted paths rather
+  # than a nested attrset: that mirrors how the real options modules and the
+  # stubModule above declare things, and statix's repeated_keys hint (merge
+  # into nesting) is a cosmetic reshuffle here — do not fold it naively.
   skillsConsumerStub = {
     options = {
       assertions = lib.mkOption {
@@ -233,6 +240,10 @@ let
       skillsConsumerStub
       ../home-manager-modules/skills/default.nix
       {
+        # Each integration toggle lives under its own consumer namespace
+        # (declared by options/home-manager-modules/skills); the dotted
+        # repetition keeps the one-toggle-per-program mapping visible —
+        # statix's nesting merge is cosmetic and deliberately not folded.
         programs.claude-code.enableSkillIntegration = true;
         programs.opencode.enableSkillIntegration = true;
         programs.pi-coding-agent.enableSkillIntegration = true;
@@ -247,21 +258,10 @@ let
 
   realSkillsCfg = realSkillsEvaluated.config;
 
-  localSkillSlugs = [
-    "container-load-profiling"
-    "deploy-handoff"
-    "nix-config-lifecycle"
-    "observability-contract"
-    "post-deploy-validation"
-  ];
-
-  # container-load-profiling predates the <500-char description discipline
-  # and is deliberately exempt from the length guard; the remaining guards
-  # apply to all five.
-  lengthCheckedSkillSlugs = lib.subtractLists [ "container-load-profiling" ] localSkillSlugs;
-
   # Real source directories, statically referenced so the builder sees real
-  # store copies rather than strings it would have to realise itself.
+  # store copies rather than strings it would have to realise itself. This
+  # map is the single roster of the corpus: adding a sixth skill is a
+  # one-line edit here, never a second list to keep in sync.
   localSkillSources = {
     "container-load-profiling" = ../home-manager-modules/skills/skills/container-load-profiling;
     "deploy-handoff" = ../home-manager-modules/skills/skills/deploy-handoff;
@@ -269,6 +269,13 @@ let
     "observability-contract" = ../home-manager-modules/skills/skills/observability-contract;
     "post-deploy-validation" = ../home-manager-modules/skills/skills/post-deploy-validation;
   };
+
+  localSkillSlugs = lib.attrNames localSkillSources;
+
+  # container-load-profiling predates the <500-char description discipline
+  # and is deliberately exempt from the length guard; the remaining guards
+  # apply to all five.
+  lengthCheckedSkillSlugs = lib.subtractLists [ "container-load-profiling" ] localSkillSlugs;
 
   deliveredClaudeSkills = realSkillsCfg.programs.claude-code.skills;
   deliveredOpencodeSkills = realSkillsCfg.programs.opencode.skills;
@@ -283,6 +290,19 @@ let
   realSkillsFullyDistributed =
     lib.all deliveredEverywhereForSlug localSkillSlugs
     && lib.all (a: a.assertion) realSkillsCfg.assertions;
+
+  # Shared canonicalisation checker used by BOTH the fixture builder and the
+  # real-corpus check below — one definition removes the "fixture passes,
+  # real corpus stale" divergence seed. Depends on $bundle and fail() being
+  # defined by the including script before interpolation.
+  checkHeadScript = ''
+    check_head() { # check_head <file> <key>
+      [ "$(sed -n '1p' "$bundle/$1")" = "---" ] || fail "$1: opening fence"
+      [ "$(sed -n '2p' "$bundle/$1")" = "name: $2" ] || fail "$1: name line"
+      [ "$(sed -n '3p' "$bundle/$1")" = "mode: all" ] || fail "$1: mode line"
+      grep -q '^description:' "$bundle/$1" || fail "$1: description missing"
+    }
+  '';
 
   # Builder assertion 1 — real agent corpus: fleet-validator and nix-wizard
   # materialise with canonical front matter (membership via directory
@@ -302,13 +322,8 @@ let
         bundle="$bundleOut"
         fail() { echo "FAIL: $1" >&2; exit 1; }
 
-        # Same checker the fixtures use, unchanged.
-        check_head() { # check_head <file> <key>
-          [ "$(sed -n '1p' "$bundle/$1")" = "---" ] || fail "$1: opening fence"
-          [ "$(sed -n '2p' "$bundle/$1")" = "name: $2" ] || fail "$1: name line"
-          [ "$(sed -n '3p' "$bundle/$1")" = "mode: all" ] || fail "$1: mode line"
-          grep -q '^description:' "$bundle/$1" || fail "$1: description missing"
-        }
+        # Same checker the fixtures use, shared verbatim.
+        ${checkHeadScript}
 
         ls "$bundle" > /dev/null
         check_head fleet-validator.md fleet-validator
@@ -354,6 +369,8 @@ let
   # eval time. container-load-profiling predates the <500-char description
   # discipline and is exempt from the LENGTH check only; the existence,
   # name-frontmatter and description-present guards apply to all five.
+  # Note: builtins.stringLength counts BYTES, so the guard is conservative
+  # for multi-byte content (bytes >= characters).
   # Whitespace trim built by hand: lix's builtin set here lacks trim().
   stripSpaceLeft =
     s:
@@ -381,12 +398,13 @@ let
       content = builtins.readFile (localSkillSources.${slug} + "/SKILL.md");
       lines = builtins.split "\n" content;
       # Frontmatter region: strictly before the closing --- fence.
-      fmEnd =
-        let
-          fencePositions = builtins.genList (i: i) (builtins.length lines);
-          fenceRows = builtins.filter (i: builtins.elemAt lines i == "---") fencePositions;
-        in
-        builtins.head (builtins.tail fenceRows);
+      fencePositions = builtins.genList (i: i) (builtins.length lines);
+      fenceRows = builtins.filter (i: builtins.elemAt lines i == "---") fencePositions;
+      # A SKILL.md missing its closing fence must fail by name, not with an
+      # opaque empty-list error deep inside the parser.
+      fmEnd = builtins.seq (lib.assertMsg (builtins.length fenceRows >= 2)
+        "source: ${slug} SKILL.md is missing its closing '---' frontmatter fence"
+      ) (builtins.elemAt fenceRows 1);
       # Lix's split interleaves empty capture placeholders between segments;
       # keep only real line strings.
       fmLines = builtins.filter (l: builtins.typeOf l == "string") (
@@ -435,7 +453,7 @@ let
             if !(builtins.elem slug lengthCheckedSkillSlugs) || fm.descValue == null then
               null
             else if builtins.stringLength fm.descValue >= 500 then
-              "source: ${slug} description is ${toString (builtins.stringLength fm.descValue)} chars (limit 499)"
+              "source: ${slug} description is ${toString (builtins.stringLength fm.descValue)} bytes (limit 499 bytes)"
             else
               null
           )
@@ -509,12 +527,8 @@ let
 
                     [ "$(ls "$bundle" | wc -l)" -eq 3 ] || fail "expected 3 materialised files"
 
-                    check_head() { # check_head <file> <key>
-                      [ "$(sed -n '1p' "$bundle/$1")" = "---" ] || fail "$1: opening fence"
-                      [ "$(sed -n '2p' "$bundle/$1")" = "name: $2" ] || fail "$1: name line"
-                      [ "$(sed -n '3p' "$bundle/$1")" = "mode: all" ] || fail "$1: mode line"
-                      grep -q '^description:' "$bundle/$1" || fail "$1: description missing"
-                    }
+                    # Shared with the real-corpus check; one definition.
+                    ${checkHeadScript}
 
                     close_of() { grep -n -x -- '---' "$1" | sed -n '2p' | cut -d: -f1; }
                     body_of() { tail -n +"$(( $(close_of "$1") + 1 ))" "$1" | sha1sum | cut -d' ' -f1; }
